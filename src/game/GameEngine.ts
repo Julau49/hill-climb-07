@@ -301,15 +301,15 @@ export class GameEngine {
     }
     this.shakeMag = Math.max(0, this.shakeMag - dt * 28);
 
-    // Adaptive smooth camera with speed look-ahead & subtle zoom-out when flying fast
-    const lookAhead = this.mode === 'menu' ? 2.4 : Math.max(2.6, Math.min(7.8, car.vx * 0.32 + 2.8));
+    // Adaptive smooth camera with wider hill-visibility look-ahead & air zoom-out!
+    const lookAhead = this.mode === 'menu' ? 2.6 : Math.max(3.6, Math.min(9.5, car.vx * 0.34 + 3.6));
     const targetCamX = car.x + lookAhead;
-    const targetCamY = car.y + 1.0 + Math.max(-0.5, Math.min(2.2, car.vy * 0.14));
-    const targetZoom = Math.max(0.76, Math.min(1.04, 1.02 - (car.speedKmh / 180) * 0.22 - (car.airborne ? 0.06 : 0)));
+    const targetCamY = car.y + 0.9 + Math.max(-1.8, Math.min(3.2, car.vy * 0.16));
+    const targetZoom = Math.max(0.62, Math.min(0.92, 0.9 - (car.speedKmh / 160) * 0.2 - (car.airborne ? 0.11 : 0)));
 
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 6.5);
-    this.camY += (targetCamY - this.camY) * Math.min(1, dt * 4.5);
-    this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 2.2);
+    this.camY += (targetCamY - this.camY) * Math.min(1, dt * 4.8);
+    this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 2.4);
 
     this.render(car, biome, dt);
 
@@ -333,16 +333,16 @@ export class GameEngine {
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Responsive pixels-per-meter (fits mobile landscape cleanly like reference-style.jpg!)
-    const basePpm = Math.max(28, Math.min(54, cssW / 20.5));
+    // Responsive pixels-per-meter (wide panoramic view so hills, ramps & valleys read early!)
+    const basePpm = Math.max(23, Math.min(44, cssW / 24.5));
     const ppm = basePpm * this.camZoom;
 
     const shakeX = this.shakeMag > 0.2 ? (Math.random() - 0.5) * this.shakeMag : 0;
     const shakeY = this.shakeMag > 0.2 ? (Math.random() - 0.5) * this.shakeMag : 0;
 
     const worldToScreen = (wx: number, wy: number) => ({
-      x: (wx - this.camX) * ppm + cssW * 0.44 + shakeX,
-      y: -(wy - this.camY) * ppm + cssH * 0.56 + shakeY,
+      x: (wx - this.camX) * ppm + cssW * 0.36 + shakeX,
+      y: -(wy - this.camY) * ppm + cssH * 0.54 + shakeY,
     });
 
     // 1. Parallax background

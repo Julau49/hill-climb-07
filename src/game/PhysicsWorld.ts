@@ -258,27 +258,28 @@ export class PhysicsWorld {
     const groundY = this.terrain.getHeightAt(spawnX);
     const startY = groundY + wheelR + 0.65;
 
-    // Low center-of-gravity Audi TT 8J Roadster composite chassis
+    // Lively agile Audi TT 8J Roadster composite chassis (real flips, wheelies & skill balance!)
     this.chassis = this.world.createBody({
       type: 'dynamic',
       position: planck.Vec2(spawnX, startY),
-      angularDamping: 1.15,
-      linearDamping: 0.04,
+      angularDamping: 0.36,
+      linearDamping: 0.015,
     });
 
-    // Main lower tub (heavy, keeps CG low & planted like a real sports roadster)
+    // Main lower tub (balanced inertia so GAS/BRAKE actually pitches & rotates the car!)
     const lowerHull = [
-      planck.Vec2(-2.0, -0.18),
-      planck.Vec2(2.05, -0.18),
-      planck.Vec2(2.12, 0.25),
-      planck.Vec2(1.45, 0.44),
-      planck.Vec2(-1.45, 0.48),
-      planck.Vec2(-2.05, 0.28),
+      planck.Vec2(-1.95, -0.18),
+      planck.Vec2(1.98, -0.18),
+      planck.Vec2(2.05, 0.24),
+      planck.Vec2(1.38, 0.42),
+      planck.Vec2(-1.38, 0.46),
+      planck.Vec2(-1.98, 0.26),
     ];
+    // Main lower tub (stable low-CG takeoff + responsive mid-air flips!)
     this.chassis.createFixture(planck.Polygon(lowerHull), {
-      density: 1.35,
+      density: 1.15,
       friction: 0.45,
-      restitution: 0.08,
+      restitution: 0.12,
       filterCategoryBits: CAT_CAR,
       filterMaskBits: CAT_TERRAIN,
       userData: 'chassis',
@@ -331,10 +332,10 @@ export class PhysicsWorld {
       userData: 'frontWheel',
     });
 
-    // Suspension tuning from upgrade level 1..5
-    const suspFreq = 4.1 + (u.suspension - 1) * 0.35;
-    const suspDamp = 0.62 + (u.suspension - 1) * 0.06;
-    const rideDrop = this.wheelRestY - (u.suspension - 1) * 0.032; // slight lift on Rallye Long-Déb.
+    // Lively springy suspension tuning from upgrade level 1..5
+    const suspFreq = 3.45 + (u.suspension - 1) * 0.34;
+    const suspDamp = 0.46 + (u.suspension - 1) * 0.05;
+    const rideDrop = this.wheelRestY - 0.06 - (u.suspension - 1) * 0.032;
 
     this.rearJoint = this.world.createJoint(
       new planck.WheelJoint({
@@ -430,10 +431,10 @@ export class PhysicsWorld {
     this.prevGas = throttleActive;
 
     // Engine power & Quattro bias progression (FWD sporty -> AWD Quattro at high upgrades!)
-    const maxSpeed = 23 + (u.engine - 1) * 4.4 + (u.turbo - 1) * 1.5; // m/s (83 -> 165 km/h)
-    const baseTorque = 24 + (u.engine - 1) * 7.8 + this.turboBoost * (u.turbo * 3.8);
-    const brakeTorque = 26 + (u.brakes - 1) * 9.5;
-    const quattroRatio = Math.min(0.5, 0.18 + (u.engine - 1) * 0.08); // share to rear wheels
+    const maxSpeed = 26 + (u.engine - 1) * 4.6 + (u.turbo - 1) * 1.6;
+    const baseTorque = 32 + (u.engine - 1) * 8.5 + this.turboBoost * (u.turbo * 4.2);
+    const brakeTorque = 32 + (u.brakes - 1) * 10.5;
+    const quattroRatio = Math.min(0.5, 0.24 + (u.engine - 1) * 0.07);
 
     if (throttleActive) {
       // Negative angular speed rotates clockwise = drives RIGHT!
@@ -477,12 +478,13 @@ export class PhysicsWorld {
     this.frontGrounded = this.frontContacts > 0;
     const airborne = !this.rearGrounded && !this.frontGrounded;
 
-    // Air control (Gaz = nose up / wheelie, Frein = nose down)
-    const airPitchTorque = airborne ? 15.5 + (u.brakes - 1) * 1.4 : 4.2;
-    if (throttleActive) {
+    // Responsive Hill Climb pitch control: grounded takeoff stays controllable, mid-air flips freely!
+    const airPitchTorque = airborne ? 31.0 + (u.brakes - 1) * 2.2 : 5.4;
+    const angVel = this.chassis.getAngularVelocity();
+    if (throttleActive && angVel < (airborne ? 6.4 : 2.1)) {
       this.chassis.applyTorque(airPitchTorque * (airborne ? 1.0 : 0.72), true);
-    } else if (input.brake) {
-      this.chassis.applyTorque(-airPitchTorque * (airborne ? 1.15 : 0.65), true);
+    } else if (input.brake && angVel > (airborne ? -6.4 : -2.1)) {
+      this.chassis.applyTorque(-airPitchTorque * (airborne ? 1.08 : 0.72), true);
     }
 
     // Real aerodynamic downforce proportional to v² (stronger on rear with bigger wing)
@@ -593,13 +595,35 @@ export class PhysicsWorld {
     this.wasAirborne = airborne;
   }
 
+  /**
+   * Exact oriented hitbox check against the real Audi TT Roadster body silhouette
+   * + both real spinning wheels. ZERO phantom coin pickups from high above the car!
+   */
   private checkCollectibles(carPos: planck.Vec2): void {
-    const pickupRadiusSq = 2.65 * 2.65;
+    const rwPos = this.rearWheel.getPosition();
+    const fwPos = this.frontWheel.getPosition();
+    const wheelR = this.wheelRadiusBase * getWheelSpec(this.loadout.wheel).radiusScale;
+
     for (const c of this.terrain.collectibles) {
       if (c.collected) continue;
-      const dx = c.x - carPos.x;
-      const dy = c.y - carPos.y;
-      if (dx * dx + dy * dy <= pickupRadiusSq) {
+      const itemR = c.kind === 'fuel' || c.kind === 'crate' ? 0.52 : 0.36;
+
+      // Fast broad-phase reject
+      if (Math.abs(c.x - carPos.x) > 2.9 || Math.abs(c.y - carPos.y) > 2.2) continue;
+
+      // 1. Check real oriented chassis box in car-local space (matches visible TT body!)
+      const local = this.chassis.getLocalPoint(planck.Vec2(c.x, c.y));
+      const hitChassis =
+        local.x >= -2.18 - itemR &&
+        local.x <= 2.18 + itemR &&
+        local.y >= -0.45 - itemR &&
+        local.y <= 0.62 + itemR;
+
+      // 2. Check exact wheel circles
+      const hitRear = Math.hypot(c.x - rwPos.x, c.y - rwPos.y) <= wheelR + itemR;
+      const hitFront = Math.hypot(c.x - fwPos.x, c.y - fwPos.y) <= wheelR + itemR;
+
+      if (hitChassis || hitRear || hitFront) {
         c.collected = true;
         if (c.kind === 'fuel') {
           this.fuel = 1.0;

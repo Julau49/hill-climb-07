@@ -2,7 +2,7 @@ import type { BiomeSpec } from './catalog';
 
 export interface TerrainPoint {
   x: number; // world meters
-  y: number; // world meters (up is negative in Canvas, POSITIVE in Planck.js? We'll use Y-UP in physics!)
+  y: number; // world meters (Y-UP in Planck.js physics)
 }
 
 export type CollectibleKind = 'copper' | 'silver' | 'gold' | 'ruby' | 'fuel' | 'crate';
@@ -17,7 +17,7 @@ export interface Collectible {
   bobPhase: number;
 }
 
-export type PropKind = 'milestone' | 'fence' | 'guardrail' | 'tree' | 'rock' | 'cactus' | 'bush';
+export type PropKind = 'milestone' | 'fence' | 'guardrail' | 'jumpSign' | 'steepSign';
 
 export interface RoadsideProp {
   id: number;
@@ -26,7 +26,19 @@ export interface RoadsideProp {
   y: number;
   angle: number;
   scale: number;
-  label?: string; // e.g. "KM 0.4"
+  label?: string;
+}
+
+export type FeatureKind = 'ramp' | 'boulder' | 'log';
+
+export interface TerrainFeature {
+  id: number;
+  kind: FeatureKind;
+  xStart: number;
+  xEnd: number;
+  yStart: number;
+  yEnd: number;
+  peakY: number;
 }
 
 export interface GrassTuft {
@@ -50,27 +62,35 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Generates smooth continuous rolling hills (Catmull-Rom / Cosine blended)
- * in physics world coordinates (meters, Y-UP: positive Y is higher elevation).
+ * Authentic Hill Climb Racing terrain generator:
+ * - Steep rolling hills & deep valleys (25°–42° slopes)
+ * - Wooden kicker jump ramps launching over coin-lined air gaps
+ * - Double-whoops / rhythm mogul sections
+ * - Physical rock boulder humps & log-pile speed bumps
+ * - Steep technical climbs requiring throttle/brake pitch balancing
  */
 export class TerrainGenerator {
   public points: TerrainPoint[] = [];
   public collectibles: Collectible[] = [];
   public props: RoadsideProp[] = [];
+  public features: TerrainFeature[] = [];
   public grassTufts: GrassTuft[] = [];
 
   private rng: () => number;
   private biome: BiomeSpec;
   private nextId = 1;
   private nextPropId = 1;
+  private nextFeatureId = 1;
   private lastFuelX = 0;
-  private nextFuelSpacing = 135;
+  private nextFuelSpacing = 110;
   private lastCrateX = 0;
   private nextMilestoneX = 100;
-  private segmentStep = 1.6; // meters per physics vertex (smooth rounded crests)
+  private segmentStep = 1.0; // crisp smooth curves & obstacle shapes
   private controlPoints: TerrainPoint[] = [];
-  private generatedUpToX = -30;
-  private nextControlX = -30;
+  private generatedUpToX = -28;
+  private nextControlX = -28;
+  private lastCoinArcEndX = 0;
+  private archetypeCounter = 0;
 
   constructor(biome: BiomeSpec, seed = Date.now()) {
     this.biome = biome;
@@ -84,60 +104,206 @@ export class TerrainGenerator {
     this.points = [];
     this.collectibles = [];
     this.props = [];
+    this.features = [];
     this.grassTufts = [];
     this.nextId = 1;
     this.nextPropId = 1;
+    this.nextFeatureId = 1;
     this.lastFuelX = 0;
-    this.nextFuelSpacing = 130 + this.rng() * 25;
+    this.nextFuelSpacing = 102 + this.rng() * 24;
     this.lastCrateX = 0;
     this.nextMilestoneX = 100;
     this.controlPoints = [];
-    this.generatedUpToX = -30;
-    this.nextControlX = -30;
+    this.generatedUpToX = -28;
+    this.nextControlX = -28;
+    this.lastCoinArcEndX = 0;
+    this.archetypeCounter = 0;
     this.init();
   }
 
   private init(): void {
-    // Flat gentle starting runway from -30m to +18m
-    this.controlPoints.push({ x: -30, y: 4.5 });
-    this.controlPoints.push({ x: -16, y: 0.5 });
+    // Short flat starting launchpad -> immediately into a real rolling crest & jump!
+    this.controlPoints.push({ x: -28, y: 6.0 });
+    this.controlPoints.push({ x: -16, y: 0.6 });
     this.controlPoints.push({ x: -4, y: 0 });
     this.controlPoints.push({ x: 8, y: 0 });
-    this.controlPoints.push({ x: 20, y: 0.5 });
-    this.nextControlX = 20;
-    this.extendTo(180);
+    this.controlPoints.push({ x: 16, y: 1.4 });
+    this.controlPoints.push({ x: 24, y: 4.8 }); // first real fun crest right away!
+    this.controlPoints.push({ x: 34, y: 0.2 }); // satisfying downhill drop
+    this.controlPoints.push({ x: 44, y: -1.4 });
+    this.nextControlX = 44;
+    this.extendTo(200);
   }
 
-  private pushNextControlPoint(): void {
+  private pushControl(dx: number, dy: number): TerrainPoint {
     const prev = this.controlPoints[this.controlPoints.length - 1];
-    const dist = Math.max(0, prev.x);
+    const pt = { x: prev.x + dx, y: prev.y + dy };
+    this.controlPoints.push(pt);
+    this.nextControlX = pt.x;
+    return pt;
+  }
+
+  private pushNextSection(): void {
+    const startPt = this.controlPoints[this.controlPoints.length - 1];
+    const dist = Math.max(0, startPt.x);
     const diff = this.biome.difficultyBias;
-    // Smooth difficulty ramp: 0 at start, ~1 at 900m, capped near 1.75
-    const t = Math.min(1.75, (dist / 900) * diff + (diff - 1) * 0.28);
+    // Scales from 1.0 early to 1.65 past 900m
+    const t = Math.min(1.65, (dist / 850) * diff + (diff - 1) * 0.25);
 
-    // Wavelength gets slightly shorter and sharper as difficulty rises
-    const dx = Math.max(9.5, 16.5 - t * 2.8 + (this.rng() - 0.35) * 6.5);
-    const nx = prev.x + dx;
+    this.archetypeCounter++;
+    const roll = this.rng();
 
-    // Gentle upward climb overall mixed with satisfying valleys & crests
-    let amp = 1.6 + t * 2.4;
-    if (dist < 60) amp = 1.3;
-    const wave =
-      Math.sin(nx * 0.055) * amp * 0.6 +
-      (this.rng() - 0.44) * amp * 1.45;
+    // First guaranteed wooden jump ramp around ~50-65m so player feels real HCR air immediately!
+    let mode: 'hills' | 'ramp' | 'whoops' | 'obstacles' | 'steepClimb';
+    if (this.archetypeCounter === 1) mode = 'ramp';
+    else if (this.archetypeCounter === 2) mode = 'hills';
+    else if (this.archetypeCounter === 3) mode = 'whoops';
+    else if (roll < 0.24) mode = 'ramp';
+    else if (roll < 0.44) mode = 'whoops';
+    else if (roll < 0.62) mode = 'obstacles';
+    else if (roll < 0.78) mode = 'steepClimb';
+    else mode = 'hills';
 
-    // Occasional fun jump crest or double-hump after 120m
-    let ny = prev.y + wave;
-    // Prevent extreme vertical cliffs or plunging down forever
-    const maxDelta = dx * Math.min(0.46, 0.22 + t * 0.12);
-    ny = prev.y + Math.max(-maxDelta, Math.min(maxDelta, ny - prev.y));
-    // Soft floor bias so player keeps climbing slightly overall
-    const targetSlope = Math.min(18, dist * 0.015);
-    if (ny < targetSlope - 14) ny += 2.2;
-    if (ny > targetSlope + 26) ny -= 2.4;
+    if (mode === 'ramp') {
+      // Flat run-up -> warning sign -> sharp wooden kicker ramp -> deep landing valley!
+      const runUp = this.pushControl(8, -0.4);
+      this.props.push({
+        id: this.nextPropId++,
+        kind: 'jumpSign',
+        x: runUp.x - 3.5,
+        y: runUp.y,
+        angle: 0,
+        scale: 1,
+      });
+      const rampW = 7.5 + this.rng() * 1.5;
+      const rampH = 3.2 + t * 1.15;
+      const lip = this.pushControl(rampW, rampH);
+      this.features.push({
+        id: this.nextFeatureId++,
+        kind: 'ramp',
+        xStart: runUp.x,
+        xEnd: lip.x,
+        yStart: runUp.y,
+        yEnd: lip.y,
+        peakY: lip.y,
+      });
+      // Dramatic launch drop into deep landing basin
+      const gapW = 11.5 + t * 2.5;
+      const valley = this.pushControl(gapW, -(rampH + 2.8 + t * 1.0));
+      // Ballistic arc of gold/ruby coins reachable ONLY by hitting the ramp with speed!
+      const arcCount = 5;
+      for (let i = 0; i < arcCount; i++) {
+        const f = i / (arcCount - 1);
+        const cx = lip.x + 1.8 + f * (gapW * 0.85);
+        const cy = lip.y + 1.2 + Math.sin(f * Math.PI) * (2.6 + t * 0.8) - f * 2.2;
+        this.collectibles.push({
+          id: this.nextId++,
+          kind: i === 2 && this.rng() > 0.65 ? 'ruby' : 'gold',
+          x: cx,
+          y: cy,
+          value: Math.round((i === 2 && this.rng() > 0.65 ? 500 : 100) * this.biome.coinMultiplier),
+          collected: false,
+          bobPhase: i * 0.4,
+        });
+      }
+      this.lastCoinArcEndX = valley.x + 4;
+      // Smooth recovery up-slope out of the valley
+      this.pushControl(9, 2.2);
+    } else if (mode === 'whoops') {
+      // Bouncy rhythm moguls / double-whoops!
+      const count = 3 + Math.floor(this.rng() * 2);
+      const spacing = 4.6 + this.rng() * 0.8;
+      const amp = 1.65 + t * 0.7;
+      for (let i = 0; i < count; i++) {
+        const crest = this.pushControl(spacing, amp);
+        this.pushControl(spacing, -amp * (0.92 + this.rng() * 0.16));
+        if (i < 3) {
+          this.collectibles.push({
+            id: this.nextId++,
+            kind: 'silver',
+            x: crest.x,
+            y: crest.y + 1.15,
+            value: Math.round(25 * this.biome.coinMultiplier),
+            collected: false,
+            bobPhase: i * 0.6,
+          });
+        }
+      }
+      this.pushControl(7, 0.8);
+    } else if (mode === 'obstacles') {
+      // Road with physical boulder humps & log-pile speed bumps (visible AND solid in Box2D!)
+      const bumps = 2 + Math.floor(this.rng() * 2);
+      for (let i = 0; i < bumps; i++) {
+        const bStart = this.pushControl(7.5 + this.rng() * 2.5, (this.rng() - 0.45) * 1.6);
+        const isBoulder = this.rng() < 0.55;
+        const bw = isBoulder ? 2.8 : 2.3;
+        const bh = isBoulder ? 0.95 + t * 0.25 : 0.72 + t * 0.18;
+        const peak = this.pushControl(bw * 0.5, bh);
+        const bEnd = this.pushControl(bw * 0.5, -bh * 0.92);
+        this.features.push({
+          id: this.nextFeatureId++,
+          kind: isBoulder ? 'boulder' : 'log',
+          xStart: bStart.x,
+          xEnd: bEnd.x,
+          yStart: bStart.y,
+          yEnd: bEnd.y,
+          peakY: peak.y,
+        });
+      }
+      this.pushControl(8, -0.4);
+    } else if (mode === 'steepClimb') {
+      // Authentic HCR steep hill climb with warning sign & rewarding downhill launch!
+      const base = this.pushControl(6, -0.8);
+      this.props.push({
+        id: this.nextPropId++,
+        kind: 'steepSign',
+        x: base.x - 2,
+        y: base.y,
+        angle: 0,
+        scale: 1,
+      });
+      const climbW = 9.5 + this.rng() * 3.0;
+      const climbH = 5.2 + t * 2.2;
+      const summit = this.pushControl(climbW, climbH);
+      // Tiny sharp crest then thrilling plunge!
+      const peak2 = this.pushControl(5.5, 0.8);
+      this.pushControl(11 + this.rng() * 3, -(climbH * 0.85));
+      // Coins climbing the slope (right near road surface so real driving collects them)
+      for (let i = 0; i < 4; i++) {
+        const f = (i + 0.5) / 4;
+        this.collectibles.push({
+          id: this.nextId++,
+          kind: i === 3 ? 'gold' : 'copper',
+          x: base.x + f * climbW,
+          y: base.y + f * climbH + 0.9,
+          value: Math.round((i === 3 ? 100 : 5) * this.biome.coinMultiplier),
+          collected: false,
+          bobPhase: i * 0.5,
+        });
+      }
+      this.lastCoinArcEndX = peak2.x + 12;
+      void summit;
+    } else {
+      // Dramatic rolling Alpine hills (real crests + deep dips!)
+      const waves = 2 + Math.floor(this.rng() * 2);
+      for (let i = 0; i < waves; i++) {
+        const upW = 7.5 + this.rng() * 3.5;
+        const upH = 3.1 + t * 1.9 + this.rng() * 1.6;
+        const downW = 7.5 + this.rng() * 3.5;
+        const downH = -(2.8 + t * 1.7 + this.rng() * 1.8);
+        this.pushControl(upW, upH);
+        this.pushControl(downW, downH);
+      }
+    }
 
-    this.controlPoints.push({ x: nx, y: ny });
-    this.nextControlX = nx;
+    // Softly keep overall elevation trending gently upward without going sky-high forever
+    const last = this.controlPoints[this.controlPoints.length - 1];
+    const targetSlope = Math.min(26, last.x * 0.022);
+    if (last.y < targetSlope - 16) {
+      this.pushControl(9, 4.5);
+    } else if (last.y > targetSlope + 28) {
+      this.pushControl(9, -4.5);
+    }
   }
 
   private catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -154,8 +320,8 @@ export class TerrainGenerator {
 
   /** Ensures terrain vertices exist up to targetX. Returns newly added points. */
   public extendTo(targetX: number): TerrainPoint[] {
-    while (this.nextControlX < targetX + 45) {
-      this.pushNextControlPoint();
+    while (this.nextControlX < targetX + 65) {
+      this.pushNextSection();
     }
 
     const added: TerrainPoint[] = [];
@@ -173,23 +339,27 @@ export class TerrainGenerator {
 
       const span = Math.max(0.001, p2.x - p1.x);
       const u = Math.max(0, Math.min(1, (x - p1.x) / span));
-      const y = this.catmullRom(p0.y, p1.y, p2.y, p3.y, u);
+
+      // Keep wooden kicker ramps crisp and linear instead of overly rounded!
+      const onRamp = this.features.find((f) => f.kind === 'ramp' && x >= f.xStart && x <= f.xEnd);
+      const y = onRamp
+        ? onRamp.yStart + ((x - onRamp.xStart) / Math.max(0.1, onRamp.xEnd - onRamp.xStart)) * (onRamp.yEnd - onRamp.yStart)
+        : this.catmullRom(p0.y, p1.y, p2.y, p3.y, u);
 
       const pt: TerrainPoint = { x, y };
       this.points.push(pt);
       added.push(pt);
 
-      // Populate micro grass tufts on every step
-      if (this.points.length >= 2 && x > -15) {
+      if (this.points.length >= 2 && x > -12) {
         const prev = this.points[this.points.length - 2];
         const angle = Math.atan2(y - prev.y, x - prev.x);
-        if (this.rng() < 0.72) {
+        if (!onRamp && this.rng() < 0.55) {
           this.grassTufts.push({
             x,
             y,
             angle,
-            scale: 0.7 + this.rng() * 0.75,
-            hasFlower: this.rng() < 0.24 && this.biome.id !== 'canyon' && this.biome.id !== 'night',
+            scale: 0.72 + this.rng() * 0.75,
+            hasFlower: this.rng() < 0.22 && this.biome.id !== 'canyon' && this.biome.id !== 'night',
             flowerColor: this.rng() < 0.5 ? '#ffe16b' : '#ffffff',
           });
         }
@@ -215,8 +385,7 @@ export class TerrainGenerator {
         label: `KM ${(this.nextMilestoneX / 1000).toFixed(1)}`,
       });
       this.nextMilestoneX += 100;
-    } else if (x > 10 && this.rng() < 0.085) {
-      // Wooden fence or metal guardrail sections along scenic edges
+    } else if (x > 12 && this.rng() < 0.055) {
       const kind: PropKind = this.rng() < 0.58 ? 'fence' : 'guardrail';
       this.props.push({
         id: this.nextPropId++,
@@ -224,33 +393,33 @@ export class TerrainGenerator {
         x,
         y,
         angle,
-        scale: 0.9 + this.rng() * 0.25,
+        scale: 0.9 + this.rng() * 0.22,
       });
     }
 
-    // Calibrated fuel cans every ~130–160m (never missed!)
-    if (x >= this.lastFuelX + this.nextFuelSpacing && x > 40) {
+    // Calibrated fuel cans every ~102–126m directly on the road!
+    if (x >= this.lastFuelX + this.nextFuelSpacing && x > 45) {
       this.collectibles.push({
         id: this.nextId++,
         kind: 'fuel',
         x,
-        y: y + 1.15,
+        y: y + 0.95,
         value: 1,
         collected: false,
         bobPhase: this.rng() * Math.PI * 2,
       });
       this.lastFuelX = x;
-      this.nextFuelSpacing = 128 + this.rng() * 28;
+      this.nextFuelSpacing = 102 + this.rng() * 26;
       return;
     }
 
-    // Rare loot crate every ~260–340m
-    if (x >= this.lastCrateX + 260 && x > 140 && this.rng() < 0.14) {
+    // Rare loot crate every ~210–290m
+    if (x >= this.lastCrateX + 210 && x > 120 && this.rng() < 0.14) {
       this.collectibles.push({
         id: this.nextId++,
         kind: 'crate',
         x,
-        y: y + 1.15,
+        y: y + 0.95,
         value: 1 + (this.rng() < 0.3 ? 1 : 0),
         collected: false,
         bobPhase: this.rng() * Math.PI * 2,
@@ -259,31 +428,25 @@ export class TerrainGenerator {
       return;
     }
 
-    // Coin arcs spaced naturally
-    if (x > 22 && Math.floor(x) % 24 === 0 && this.rng() < 0.65) {
-      const count = 4 + Math.floor(this.rng() * 4); // 4..7 coins
+    // Regular road-hugging coin trails (avoid overlapping ramp arcs)
+    if (x > 20 && x > this.lastCoinArcEndX && Math.floor(x) % 18 === 0 && this.rng() < 0.58) {
+      const count = 4 + Math.floor(this.rng() * 3);
       const roll = this.rng();
       const mult = this.biome.coinMultiplier;
       let kind: CollectibleKind = 'copper';
       let baseVal = 5;
-      if (roll > 0.93 && x > 180) {
-        kind = 'ruby';
-        baseVal = 500;
-      } else if (roll > 0.68) {
+      if (roll > 0.85) {
         kind = 'gold';
         baseVal = 100;
-      } else if (roll > 0.34) {
+      } else if (roll > 0.45) {
         kind = 'silver';
         baseVal = 25;
       }
-      const arcHeight = 0.8 + this.rng() * 1.4;
       for (let i = 0; i < count; i++) {
-        const cx = x + i * 2.15;
-        const frac = count > 1 ? i / (count - 1) : 0.5;
-        const arch = Math.sin(frac * Math.PI) * arcHeight;
-        const cy = this.getHeightAt(cx) + 1.05 + arch;
-        // Avoid overlapping a fuel can
+        const cx = x + i * 2.05;
         if (Math.abs(cx - this.lastFuelX) < 3.5) continue;
+        // Sit tightly at road height (~0.82m) so driving right over them actually touches them!
+        const cy = this.getHeightAt(cx) + 0.82;
         this.collectibles.push({
           id: this.nextId++,
           kind,
@@ -294,17 +457,15 @@ export class TerrainGenerator {
           bobPhase: i * 0.45,
         });
       }
+      this.lastCoinArcEndX = x + count * 2.05 + 6;
     }
   }
 
-  /** Fast terrain height lookup (Y-up world meters). */
   public getHeightAt(x: number): number {
     const pts = this.points;
     if (pts.length === 0) return 0;
     if (x <= pts[0].x) return pts[0].y;
     if (x >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
-
-    // Binary search
     let lo = 0;
     let hi = pts.length - 1;
     while (lo + 1 < hi) {
@@ -324,7 +485,6 @@ export class TerrainGenerator {
     return Math.atan2(h2 - h1, 1.0);
   }
 
-  /** Prune old data behind camera to keep iOS memory strictly constant. */
   public pruneBehind(minX: number): void {
     const keepFrom = minX - 45;
     while (this.points.length > 10 && this.points[1].x < keepFrom) {
@@ -338,6 +498,9 @@ export class TerrainGenerator {
     }
     if (this.props.length > 0) {
       this.props = this.props.filter((p) => p.x >= keepFrom);
+    }
+    if (this.features.length > 0) {
+      this.features = this.features.filter((f) => f.xEnd >= keepFrom);
     }
     if (this.grassTufts.length > 0) {
       this.grassTufts = this.grassTufts.filter((g) => g.x >= keepFrom);

@@ -1,6 +1,6 @@
 import type { BiomeSpec } from './catalog';
 import type { LoadedAssets } from './CarRenderer';
-import type { Collectible, RoadsideProp, TerrainGenerator } from './TerrainGenerator';
+import type { Collectible, RoadsideProp, TerrainFeature, TerrainGenerator } from './TerrainGenerator';
 
 export interface Particle {
   x: number; // world meters (Y-up)
@@ -316,7 +316,7 @@ export class EnvironmentRenderer {
     const pts = terrain.points;
     if (pts.length < 2) return;
 
-    // 1. Collect roadside props behind road edge (fences, guardrails, milestones)
+    // 1. Collect roadside props behind road edge (fences, guardrails, milestones, warning signs)
     for (const prop of terrain.props) {
       const sp = worldToScreen(prop.x, prop.y);
       if (sp.x < -140 || sp.x > width + 140) continue;
@@ -478,6 +478,121 @@ export class EnvironmentRenderer {
       ctx.restore();
     }
     ctx.restore();
+
+    // 5. Wooden kicker ramps + physical obstacle visuals ON TOP of asphalt ribbon so they pop clearly!
+    for (const feat of terrain.features) {
+      if (feat.kind === 'ramp') {
+        const p0 = worldToScreen(feat.xStart, feat.yStart);
+        const p1 = worldToScreen(feat.xEnd, feat.yEnd);
+        if (p1.x < -80 || p0.x > width + 80) continue;
+        this.drawRampFeature(ctx, feat, p0, p1, ppm);
+        continue;
+      }
+      const midX = (feat.xStart + feat.xEnd) * 0.5;
+      const baseSp = worldToScreen(midX, (feat.yStart + feat.yEnd) * 0.5);
+      const peakSp = worldToScreen(midX, feat.peakY);
+      if (baseSp.x < -120 || baseSp.x > width + 120) continue;
+      this.drawObstacleFeature(ctx, feat, baseSp, peakSp, ppm, biome);
+    }
+  }
+
+  private drawRampFeature(
+    ctx: CanvasRenderingContext2D,
+    _feat: TerrainFeature,
+    p0: { x: number; y: number },
+    p1: { x: number; y: number },
+    ppm: number
+  ): void {
+    ctx.save();
+    // Wooden deck plank overlay right on the launch ramp
+    ctx.strokeStyle = '#9b642c';
+    ctx.lineWidth = Math.max(10, ppm * 0.28);
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y + 4);
+    ctx.lineTo(p1.x, p1.y + 4);
+    ctx.stroke();
+
+    // Cross-beam wood support posts near launch lip
+    ctx.strokeStyle = '#5c3818';
+    ctx.lineWidth = Math.max(4, ppm * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(p1.x - 10, p1.y + 8);
+    ctx.lineTo(p1.x - 10, p1.y + ppm * 1.9);
+    const midX = (p0.x + p1.x) * 0.5;
+    const midY = (p0.y + p1.y) * 0.5;
+    ctx.moveTo(midX, midY + 8);
+    ctx.lineTo(midX, midY + ppm * 1.2);
+    ctx.stroke();
+
+    // Yellow/black hazard chevron stripe at ramp launch tip
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(5, ppm * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(p1.x - ppm * 0.9, p1.y + ((p0.y - p1.y) / Math.max(1, p1.x - p0.x)) * ppm * 0.9 + 2);
+    ctx.lineTo(p1.x, p1.y + 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawObstacleFeature(
+    ctx: CanvasRenderingContext2D,
+    feat: TerrainFeature,
+    baseSp: { x: number; y: number },
+    peakSp: { x: number; y: number },
+    ppm: number,
+    biome: BiomeSpec
+  ): void {
+    const halfW = ((feat.xEnd - feat.xStart) * ppm) * 0.48;
+    const h = Math.max(12, Math.abs(baseSp.y - peakSp.y) + ppm * 0.18);
+    ctx.save();
+    if (feat.kind === 'boulder') {
+      // Angular rock boulder matching strata palette
+      ctx.fillStyle = biome.id === 'canyon' ? '#8c4427' : biome.isNight ? '#3a4252' : '#7a756f';
+      ctx.strokeStyle = '#1f1b18';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(baseSp.x - halfW, baseSp.y + 10);
+      ctx.lineTo(baseSp.x - halfW * 0.65, peakSp.y + h * 0.18);
+      ctx.lineTo(baseSp.x - halfW * 0.1, peakSp.y + 2);
+      ctx.lineTo(baseSp.x + halfW * 0.58, peakSp.y + h * 0.25);
+      ctx.lineTo(baseSp.x + halfW, baseSp.y + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Sunlit rock facet highlight
+      ctx.fillStyle = 'rgba(255,244,216,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(baseSp.x - halfW * 0.1, peakSp.y + 2);
+      ctx.lineTo(baseSp.x + halfW * 0.58, peakSp.y + h * 0.25);
+      ctx.lineTo(baseSp.x + halfW * 0.1, peakSp.y + h * 0.55);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Stacked timber logs speed-bump obstacle
+      const r = Math.max(7, ppm * 0.24);
+      const drawLog = (lx: number, ly: number) => {
+        ctx.fillStyle = '#734824';
+        ctx.strokeStyle = '#241508';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(lx, ly, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c49664';
+        ctx.beginPath();
+        ctx.arc(lx, ly, r * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6c4220';
+        ctx.beginPath();
+        ctx.arc(lx, ly, r * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawLog(baseSp.x - r * 0.9, baseSp.y - r * 0.1);
+      drawLog(baseSp.x + r * 0.9, baseSp.y - r * 0.1);
+      drawLog(baseSp.x, peakSp.y + r * 0.65);
+    }
+    ctx.restore();
   }
 
   private getGroundPattern(
@@ -574,6 +689,36 @@ export class EnvironmentRenderer {
       ctx.fillRect(-38 * s, -15 * s, 5 * s, 18 * s);
       ctx.fillRect(0, -15 * s, 5 * s, 18 * s);
       ctx.fillRect(34 * s, -15 * s, 5 * s, 18 * s);
+    } else if (prop.kind === 'jumpSign' || prop.kind === 'steepSign') {
+      // Yellow/red triangular road warning sign before ramps & steep climbs!
+      ctx.fillStyle = '#525866';
+      ctx.fillRect(-2.5 * s, -48 * s, 5 * s, 52 * s);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(0, -76 * s);
+      ctx.lineTo(-20 * s, -44 * s);
+      ctx.lineTo(20 * s, -44 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      if (prop.kind === 'jumpSign') {
+        // Upward ramp arrow
+        ctx.moveTo(-10 * s, -49 * s);
+        ctx.lineTo(9 * s, -49 * s);
+        ctx.lineTo(9 * s, -61 * s);
+      } else {
+        // Steep hill wedge
+        ctx.moveTo(-11 * s, -48 * s);
+        ctx.lineTo(10 * s, -48 * s);
+        ctx.lineTo(10 * s, -63 * s);
+      }
+      ctx.closePath();
+      ctx.fill();
     }
 
     ctx.restore();

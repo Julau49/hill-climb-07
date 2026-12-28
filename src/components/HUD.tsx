@@ -58,30 +58,30 @@ function AluminumPedal({
         transition: 'transform 70ms ease-out',
       }}
     >
-      {/* Pedal plate */}
+      {/* Compact brushed-aluminum pedal plate (ergonomic iPhone landscape size) */}
       <div
-        className="relative w-[78px] h-[98px] sm:w-[88px] sm:h-[112px] rounded-xl border-[2.5px] border-[#2d3238] flex flex-col items-center justify-between py-2.5 px-2.5 shadow-[0_8px_16px_rgba(0,0,0,0.48),inset_0_2px_2px_rgba(255,255,255,0.7)]"
+        className="relative w-[56px] h-[64px] sm:w-[64px] sm:h-[74px] rounded-lg border-2 border-[#2d3238]/90 flex flex-col items-center justify-between py-1.5 px-1.5 shadow-[0_5px_12px_rgba(0,0,0,0.45),inset_0_1.5px_2px_rgba(255,255,255,0.65)] opacity-90"
         style={{
           background: active
-            ? 'linear-gradient(155deg, #aeb6be 0%, #7d858e 55%, #5b6168 100%)'
-            : 'linear-gradient(155deg, #e1e6ea 0%, #b7bec6 48%, #8f969e 100%)',
+            ? 'linear-gradient(155deg, rgba(174,182,190,0.92) 0%, rgba(125,133,142,0.92) 55%, rgba(91,97,104,0.95) 100%)'
+            : 'linear-gradient(155deg, rgba(225,230,234,0.88) 0%, rgba(183,190,198,0.86) 48%, rgba(143,150,158,0.9) 100%)',
         }}
       >
-        {/* 3x3 circular dark perforations */}
-        <div className="grid grid-cols-3 gap-x-2.5 gap-y-2 mt-0.5">
+        {/* 3x3 compact dark perforations */}
+        <div className="grid grid-cols-3 gap-x-1.5 gap-y-1.5 mt-0.5">
           {Array.from({ length: 9 }).map((_, idx) => (
             <span
               key={idx}
-              className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-[#363b42] shadow-[inset_0_2px_3px_rgba(0,0,0,0.85),0_1px_0_rgba(255,255,255,0.45)]"
+              className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#363b42] shadow-[inset_0_1px_2px_rgba(0,0,0,0.85),0_1px_0_rgba(255,255,255,0.4)]"
             />
           ))}
         </div>
-        <span className="text-[11px] sm:text-xs font-black tracking-wider text-[#22262b] drop-shadow-[0_1px_0_rgba(255,255,255,0.5)]">
+        <span className="text-[9px] sm:text-[10px] font-black tracking-wider text-[#22262b] leading-none">
           {label}
         </span>
       </div>
-      {/* Vertical metal shaft */}
-      <div className="w-4 h-6 -mt-1 rounded-b bg-gradient-to-r from-[#5a6068] via-[#b8c0c8] to-[#4d535a] border-x border-[#262a30] shadow-md" />
+      {/* Slim short shaft */}
+      <div className="w-2.5 h-2.5 -mt-0.5 rounded-b bg-gradient-to-r from-[#5a6068] via-[#b8c0c8] to-[#4d535a] border-x border-[#262a30]" />
     </button>
   );
 }
@@ -159,25 +159,25 @@ function AudiTTTachometer({
 
   return (
     <div className="relative flex items-end pointer-events-none select-none">
-      {/* Right-attached slanted Fuel / Turbo panel */}
+      {/* Right-attached compact Fuel / Turbo housing */}
       <div
-        className={`relative -ml-4 pl-6 pr-3.5 py-2 mb-1.5 rounded-r-xl border-2 border-l-0 border-[#1c1f24] shadow-[0_6px_14px_rgba(0,0,0,0.55)] order-2 ${
+        className={`relative -ml-3 pl-4 pr-2.5 py-1.5 mb-1 rounded-r-lg border border-l-0 border-[#1c1f24] shadow-[0_4px_10px_rgba(0,0,0,0.45)] order-2 ${
           fuelLow ? 'animate-pulse border-red-500/90' : ''
         }`}
         style={{
-          background: 'linear-gradient(180deg, #4b5057 0%, #2b2f35 45%, #1d2025 100%)',
-          clipPath: 'polygon(0 0, 88% 0, 100% 100%, 0 100%)',
-          minWidth: 118,
+          background: 'linear-gradient(180deg, rgba(66,72,80,0.88) 0%, rgba(36,40,46,0.9) 100%)',
+          clipPath: 'polygon(0 0, 90% 0, 100% 100%, 0 100%)',
+          minWidth: 88,
         }}
       >
-        <div className="flex items-center gap-1.5 mb-1">
-          <Fuel className={`w-3.5 h-3.5 ${fuelLow ? 'text-red-400' : 'text-slate-100'}`} />
-          <span className={`text-[10px] font-black tracking-widest ${fuelLow ? 'text-red-400' : 'text-slate-100'}`}>
+        <div className="flex items-center gap-1 mb-0.5">
+          <Fuel className={`w-3 h-3 ${fuelLow ? 'text-red-400' : 'text-slate-100'}`} />
+          <span className={`text-[8.5px] font-black tracking-widest ${fuelLow ? 'text-red-400' : 'text-slate-100'}`}>
             FUEL
           </span>
         </div>
-        {/* Fuel horizontal segmented bar */}
-        <div className="relative w-24 h-4 rounded-sm bg-[#16191d] border border-[#606770] overflow-hidden p-[2px]">
+        {/* Fuel bar */}
+        <div className="relative w-16 sm:w-20 h-2.5 rounded-sm bg-[#16191d] border border-[#606770] overflow-hidden p-[1px]">
           <div
             className="h-full rounded-[1px] transition-[width] duration-75"
             style={{
@@ -190,22 +190,21 @@ function AudiTTTachometer({
                     : 'linear-gradient(90deg, #dc2626 0%, #f59e0b 32%, #4ade80 75%, #22c55e 100%)',
             }}
           />
-          {/* Subtle glass gauge ticks */}
           <div className="absolute inset-0 flex justify-evenly pointer-events-none">
-            <span className="w-[1.5px] h-full bg-black/50" />
-            <span className="w-[1.5px] h-full bg-black/50" />
-            <span className="w-[1.5px] h-full bg-black/50" />
+            <span className="w-[1px] h-full bg-black/50" />
+            <span className="w-[1px] h-full bg-black/50" />
+            <span className="w-[1px] h-full bg-black/50" />
           </div>
         </div>
 
         {/* Optional Turbo Boost Gauge (Turbo Lv. 2+) */}
         {hasTurboGauge && (
-          <div className="mt-1.5">
-            <div className="flex items-center justify-between text-[8px] font-bold tracking-wider text-sky-300 mb-0.5">
+          <div className="mt-1">
+            <div className="flex items-center justify-between text-[7px] font-bold tracking-wider text-sky-300 leading-none mb-0.5">
               <span>TURBO</span>
               <span>{(turboBoost * 1.4).toFixed(1)}b</span>
             </div>
-            <div className="w-20 h-1.5 rounded-full bg-[#11151a] border border-[#4a5568] overflow-hidden">
+            <div className="w-16 h-1 rounded-full bg-[#11151a] border border-[#4a5568] overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 transition-[width] duration-75"
                 style={{ width: `${Math.max(2, turboBoost * 100)}%` }}
@@ -215,8 +214,8 @@ function AudiTTTachometer({
         )}
       </div>
 
-      {/* Main Round Tachometer Dial */}
-      <div className="relative z-10 order-1 w-[112px] h-[112px] sm:w-[124px] sm:h-[124px] rounded-full shadow-[0_8px_20px_rgba(0,0,0,0.65)]">
+      {/* Compact Round Audi TT Tachometer Dial */}
+      <div className="relative z-10 order-1 w-[68px] h-[68px] sm:w-[78px] sm:h-[78px] rounded-full shadow-[0_5px_14px_rgba(0,0,0,0.55)] opacity-92">
         <svg viewBox="0 0 124 124" className="w-full h-full">
           <defs>
             <linearGradient id="ttBezel" x1="0" y1="0" x2="1" y2="1">
@@ -281,16 +280,16 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
     <div className="fixed inset-0 z-20 pointer-events-none safe-area-hud flex flex-col justify-between">
       {/* Top row */}
       <div className="flex items-start justify-between gap-2">
-        {/* Top-left: Distance + mini progress bar + Coins */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <Flag className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)]" />
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-white hud-text-stroke leading-none">
+        {/* Top-left: Compact Distance + mini progress bar + Coins */}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <Flag className="w-4 h-4 sm:w-5 sm:h-5 text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)]" />
+            <span className="text-lg sm:text-xl font-black tracking-tight text-white hud-text-stroke leading-none">
               {hud.distance} m
             </span>
           </div>
           {/* Mini progress bar toward record */}
-          <div className="w-32 sm:w-40 h-2.5 rounded-full bg-[#3f362e]/85 border-[1.5px] border-[#1f1b18] overflow-hidden shadow-inner">
+          <div className="w-24 sm:w-32 h-2 rounded-full bg-[#3f362e]/85 border border-[#1f1b18] overflow-hidden shadow-inner">
             <div
               className={`h-full rounded-full transition-[width] duration-150 ${
                 hud.newRecord
@@ -301,16 +300,16 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
             />
           </div>
           {/* Coins counter */}
-          <div className="flex items-center gap-2 mt-0.5">
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-600 border-2 border-[#3b2906] flex items-center justify-center shadow-md">
-              <span className="text-[11px] sm:text-xs font-black text-[#4d3303]">★</span>
+          <div className="flex items-center gap-1.5">
+            <div className="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-600 border-[1.5px] border-[#3b2906] flex items-center justify-center shadow-md">
+              <span className="text-[10px] font-black text-[#4d3303]">★</span>
             </div>
-            <span className="text-xl sm:text-2xl font-black text-[#ffd84d] hud-text-stroke leading-none">
+            <span className="text-base sm:text-lg font-black text-[#ffd84d] hud-text-stroke leading-none">
               +{hud.runCoins.toLocaleString('fr-FR')}
             </span>
             {hud.runParts > 0 && (
-              <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/90 border border-[#3b2606] text-[11px] font-black text-[#261703] shadow">
-                <Wrench className="w-3 h-3" />+{hud.runParts}
+              <span className="ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/90 border border-[#3b2606] text-[10px] font-black text-[#261703] shadow">
+                <Wrench className="w-2.5 h-2.5" />+{hud.runParts}
               </span>
             )}
           </div>
@@ -333,33 +332,33 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
           </div>
         )}
 
-        {/* Top-right: Pause + Mute + Golden Record banner */}
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex items-center gap-2 pointer-events-auto">
+        {/* Top-right: Compact Pause + Mute + Record badge */}
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-1.5 pointer-events-auto">
             <button
               type="button"
               onClick={onToggleMute}
               aria-label="Audio"
-              className="w-10 h-10 rounded-full bg-[#3a3530]/75 hover:bg-[#3a3530]/90 active:scale-95 border-2 border-[#f2ece4]/40 flex items-center justify-center text-white shadow-lg backdrop-blur-sm transition"
+              className="w-8 h-8 rounded-full bg-[#3a3530]/75 hover:bg-[#3a3530]/90 active:scale-95 border border-[#f2ece4]/40 flex items-center justify-center text-white shadow backdrop-blur-sm transition"
             >
-              {hud.muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              {hud.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <button
               type="button"
               onClick={onPause}
               aria-label="Pause"
-              className="w-11 h-11 rounded-full bg-[#3a3530]/75 hover:bg-[#3a3530]/90 active:scale-95 border-2 border-[#f2ece4]/50 flex items-center justify-center text-white shadow-lg backdrop-blur-sm transition"
+              className="w-9 h-9 rounded-full bg-[#3a3530]/75 hover:bg-[#3a3530]/90 active:scale-95 border border-[#f2ece4]/50 flex items-center justify-center text-white shadow backdrop-blur-sm transition"
             >
-              <Pause className="w-5 h-5 fill-white" />
+              <Pause className="w-4 h-4 fill-white" />
             </button>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#2d2722]/75 border border-white/20 shadow-lg backdrop-blur-sm">
-            <Trophy className="w-5 h-5 text-amber-400 fill-amber-400 drop-shadow" />
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2d2722]/75 border border-white/20 shadow backdrop-blur-sm">
+            <Trophy className="w-4 h-4 text-amber-400 fill-amber-400 drop-shadow" />
             <div className="leading-tight text-right">
-              <div className="text-[9px] font-extrabold tracking-widest text-amber-200/90 uppercase">
+              <div className="text-[8px] font-extrabold tracking-widest text-amber-200/90 uppercase">
                 Record
               </div>
-              <div className="text-sm sm:text-base font-black text-white hud-text-stroke-sm">
+              <div className="text-xs font-black text-white hud-text-stroke-sm">
                 {Math.max(hud.record, hud.distance).toLocaleString('fr-FR')} m
               </div>
             </div>
@@ -367,8 +366,8 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
         </div>
       </div>
 
-      {/* Bottom row: Brake pedal | Audi TT Tachometer + Fuel | Gas pedal */}
-      <div className="flex items-end justify-between w-full -mb-2">
+      {/* Bottom row: Compact Brake | Compact Tachometer + Fuel | Compact Gas */}
+      <div className="flex items-end justify-between w-full -mb-0.5">
         <div className="pointer-events-auto">
           <AluminumPedal
             label="BRAKE"
@@ -377,7 +376,7 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
           />
         </div>
 
-        <div className="pointer-events-none -mb-1">
+        <div className="pointer-events-none">
           <AudiTTTachometer
             rpm={hud.rpm}
             speedKmh={hud.speedKmh}
