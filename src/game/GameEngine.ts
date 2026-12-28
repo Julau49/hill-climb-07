@@ -371,7 +371,12 @@ export class GameEngine {
     });
 
     const journey = this.getJourneyBlend(this.physics.distance);
-    const activeNight = Boolean(journey.blend > 0.5 ? journey.zoneB.isNight : journey.zoneA.isNight);
+    // Smooth continuous Day -> Sunset -> Dusk -> Night -> Dawn cycle layered OVER every biome!
+    // 78-second cycle: daylight ~0..40s, dusk/night ~40..68s, dawn ~68..78s
+    const cycleAngle = (this.elapsedTime / 78) * Math.PI * 2 - Math.PI * 0.5;
+    const cycleNight = Math.max(0, Math.min(1, (Math.sin(cycleAngle) + 0.08) * 1.15));
+    const zoneNight = Boolean(journey.blend > 0.5 ? journey.zoneB.isNight : journey.zoneA.isNight);
+    const nightFactor = zoneNight ? 1.0 : this.mode === 'menu' ? 0 : cycleNight;
     const activeRain = Boolean(journey.blend > 0.5 ? journey.zoneB.hasRain : journey.zoneA.hasRain);
 
     if (this.mode === 'playing' && journey.zoneStep > 0 && journey.zoneStep !== this.lastZoneIdx) {
@@ -421,13 +426,34 @@ export class GameEngine {
     // 4. Particles behind car
     this.envRenderer.drawParticles(ctx, ppm, worldToScreen);
 
-    // 5. Audi TT Roadster (xenon beams auto-enable in Night zone!)
+    // 4b. Smooth Day/Night ambient twilight veil + stars (headlights slice right over it!)
+    if (nightFactor > 0.04) {
+      ctx.save();
+      ctx.fillStyle = `rgba(10, 18, 38, ${(nightFactor * 0.58).toFixed(3)})`;
+      ctx.fillRect(0, 0, cssW, cssH);
+      if (nightFactor > 0.3 && !zoneNight) {
+        ctx.fillStyle = '#e8f2ff';
+        for (let i = 0; i < 42; i++) {
+          const sx = ((i * 211 + 35 - this.camX * 0.8) % cssW + cssW) % cssW;
+          const sy = (i * 67) % (cssH * 0.38);
+          const tw = 0.4 + Math.sin(this.elapsedTime * 2.1 + i) * 0.35;
+          ctx.globalAlpha = tw * Math.min(1, (nightFactor - 0.3) * 1.4);
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 4 === 0 ? 1.7 : 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 5. Audi TT Roadster (headlights & running lights ONLY turn on automatically at Night!)
     this.carRenderer.drawCar(ctx, this.assets, car, this.save.loadout, this.save.upgrades, {
       pixelsPerMeter: ppm,
       time: this.elapsedTime,
       brakeActive: this.input.brake,
       gasActive: this.input.gas,
-      isNight: activeNight,
+      isNight: zoneNight,
+      nightFactor,
       worldToScreen,
     });
 
@@ -439,7 +465,7 @@ export class GameEngine {
     // 7. Subtle warm atmospheric edge vignette
     const vig = ctx.createRadialGradient(cssW * 0.5, cssH * 0.48, cssW * 0.3, cssW * 0.5, cssH * 0.5, cssW * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, activeNight ? 'rgba(5,10,20,0.42)' : 'rgba(40,28,15,0.18)');
+    vig.addColorStop(1, nightFactor > 0.5 ? 'rgba(5,10,20,0.42)' : 'rgba(40,28,15,0.18)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, cssW, cssH);
   }

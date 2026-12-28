@@ -37,19 +37,18 @@ export class CarRenderer {
 
   /**
    * Returns a cached version of tt-body.png where:
-   *  - ONLY neutral metallic silver body pixels are recolored (pixel-accurate exclusion masks
-   *    protect the ENTIRE taillight cluster, headlight projector housing, foglight grille,
-   *    exhaust tip, round aluminum fuel cap, windshield glass & interior!)
-   *  - Rollbar finish ('alu' | 'black' | 'carbon') is applied directly to the EXACT roll-hoop
-   *    pixels (NO misplaced floating arcs!).
+   *  - Pixel-accurate `tt-body-mask.png` controls EXACT body paint recoloration
+   *    (ZERO grey rectangles on headlights, taillights, bumpers, or trunk!).
+   *  - Rollbar finish ('alu' | 'black' | 'carbon') is applied directly to the exact roll-hoop pixels.
    */
   public getRecoloredBody(
     bodyImg: HTMLImageElement,
+    maskImg: HTMLImageElement | undefined,
     paintId: PaintId,
     rollbarId: RollbarId
   ): HTMLImageElement | HTMLCanvasElement {
     if (paintId === 'silver' && rollbarId === 'alu') return bodyImg;
-    const cacheKey = `${paintId}|${rollbarId}`;
+    const cacheKey = `${paintId}|${rollbarId}|${maskImg?.naturalWidth ? 'm' : 'f'}`;
     const cached = this.paintCache.get(cacheKey);
     if (cached) return cached;
 
@@ -63,54 +62,44 @@ export class CarRenderer {
     const ctx = canvas.getContext('2d');
     if (!ctx) return bodyImg;
 
+    // Extract mask pixels if loaded
+    let maskData: Uint8ClampedArray | null = null;
+    if (maskImg && maskImg.naturalWidth > 0) {
+      const mCanvas = document.createElement('canvas');
+      mCanvas.width = w;
+      mCanvas.height = h;
+      const mCtx = mCanvas.getContext('2d');
+      if (mCtx) {
+        mCtx.drawImage(maskImg, 0, 0, w, h);
+        maskData = mCtx.getImageData(0, 0, w, h).data;
+      }
+    }
+
     ctx.drawImage(bodyImg, 0, 0);
     const imgData = ctx.getImageData(0, 0, w, h);
     const d = imgData.data;
     const paint = getPaintSpec(paintId);
     const [tr, tg, tb] = paint.rgb;
 
-    // Exact polygon / ellipse protection helpers (measured directly on 960x285 tt-body.png!)
-    const inTailLight = (xn: number, yn: number) =>
-      xn >= 0.022 && xn <= 0.132 && yn >= 0.335 && yn <= 0.515 &&
-      (yn <= 0.36 + (xn - 0.02) * 1.65) && (xn <= 0.128 - (yn - 0.42) * 0.45);
-
-    const inHeadLight = (xn: number, yn: number) =>
-      xn >= 0.872 && xn <= 0.992 && yn >= 0.468 && yn <= 0.635;
-
-    const inFuelCap = (xn: number, yn: number) => {
-      // Aspect-corrected circle around (0.200, 0.352) on 960x285
-      const dx = (xn - 0.200) * (960 / 285);
-      const dy = yn - 0.352;
-      return dx * dx + dy * dy < 0.0052;
-    };
-
     const inRollHoop = (xn: number, yn: number) =>
       xn >= 0.312 && xn <= 0.364 && yn >= 0.052 && yn <= 0.278;
-
-    const inExhaust = (xn: number, yn: number) =>
-      xn <= 0.068 && yn >= 0.775;
-
-    const inFrontGrille = (xn: number, yn: number) =>
-      xn >= 0.935 && yn >= 0.685;
 
     for (let y = 0; y < h; y++) {
       const yn = y / h;
       for (let x = 0; x < w; x++) {
         const xn = x / w;
         const i = (y * w + x) * 4;
-        const a = d[i + 3];
-        if (a < 20) continue;
+        if (d[i + 3] < 20) continue;
 
         const r = d[i];
         const g = d[i + 1];
         const b = d[i + 2];
-
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);
         const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         const sat = max > 0 ? (max - min) / max : 0;
 
-        // 1. Pixel-exact Rollbar finish ONLY on the real brushed aluminum roll hoops!
+        // 1. Pixel-exact Rollbar finish ONLY on the real brushed aluminum roll hoops
         if (inRollHoop(xn, yn) && sat < 0.22 && lum > 0.38) {
           if (rollbarId === 'black') {
             const spec = lum > 0.85 ? 1.0 : 0.16;
@@ -127,18 +116,11 @@ export class CarRenderer {
           continue;
         }
 
-        // Skip body recolor if original silver
         if (paintId === 'silver') continue;
 
-        // Protect non-body details accurately (ZERO bleed onto lights, chrome, glass, interior!)
-        if (inTailLight(xn, yn)) continue;
-        if (inHeadLight(xn, yn)) continue;
-        if (inFuelCap(xn, yn)) continue;
-        if (inExhaust(xn, yn)) continue;
-        if (inFrontGrille(xn, yn)) continue;
-        if (yn < 0.335 && xn > 0.28 && xn < 0.74) continue; // windshield glass & cabin
-        if (sat > 0.22) continue;
-        if (lum < 0.24) continue;
+        // 2. Use the exact contour-accurate PNG mask!
+        const m = maskData ? maskData[i] / 255 : (sat < 0.18 && lum > 0.26 ? 1 : 0);
+        if (m <= 0.01) continue;
 
         const baseLum = lum / 0.72;
         const shade = Math.min(1.38, Math.pow(baseLum, paint.matte ? 1.05 : 0.92));
@@ -148,10 +130,9 @@ export class CarRenderer {
         const ng = Math.min(255, Math.round(tg * shade + spec * (255 - tg)));
         const nb = Math.min(255, Math.round(tb * shade + spec * (255 - tb)));
 
-        const mask = sat < 0.14 ? 1 : (0.22 - sat) / 0.08;
-        d[i] = Math.round(r + (nr - r) * mask);
-        d[i + 1] = Math.round(g + (ng - g) * mask);
-        d[i + 2] = Math.round(b + (nb - b) * mask);
+        d[i] = Math.round(r + (nr - r) * m);
+        d[i + 1] = Math.round(g + (ng - g) * m);
+        d[i + 2] = Math.round(b + (nb - b) * m);
       }
     }
 
@@ -177,6 +158,7 @@ export class CarRenderer {
       brakeActive: boolean;
       gasActive: boolean;
       isNight?: boolean;
+      nightFactor?: number; // 0 (day) .. 1 (full night)
       showroomMode?: boolean;
       bodySquash?: number;
       worldToScreen?: (wx: number, wy: number) => { x: number; y: number };
@@ -245,24 +227,27 @@ export class CarRenderer {
     const rwClamped = clampWheelToArch(rwScreen, drawXOffset + TT_ANCHORS.rearWheel.x * bodyW, drawYOffset + TT_ANCHORS.rearWheel.y * bodyH);
     const fwClamped = clampWheelToArch(fwScreen, drawXOffset + TT_ANCHORS.frontWheel.x * bodyW, drawYOffset + TT_ANCHORS.frontWheel.y * bodyH);
 
-    // Night xenon headlight volumetric cones (drawn BEFORE car for natural beam glow)
-    if (opts.isNight) {
+    const nightAlpha = Math.max(opts.nightFactor ?? 0, opts.isNight ? 1 : 0);
+
+    // Night xenon headlight volumetric cones (ONLY automatically when nightFactor > 0.25!)
+    if (nightAlpha > 0.25) {
+      const beamStrength = Math.min(1, (nightAlpha - 0.25) / 0.55);
       ctx.save();
       ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
       ctx.rotate(-state.angle);
       const hx = drawXOffset + TT_ANCHORS.headlight.x * bodyW;
       const hy = drawYOffset + TT_ANCHORS.headlight.y * bodyH;
-      const beamLen = bodyW * 2.75;
+      const beamLen = bodyW * (2.2 + beamStrength * 0.8);
       const grad = ctx.createLinearGradient(hx, hy, hx + beamLen, hy + bodyH * 0.25);
-      grad.addColorStop(0, 'rgba(215, 240, 255, 0.52)');
-      grad.addColorStop(0.28, 'rgba(180, 222, 255, 0.26)');
+      grad.addColorStop(0, `rgba(220, 244, 255, ${(0.56 * beamStrength).toFixed(3)})`);
+      grad.addColorStop(0.3, `rgba(180, 224, 255, ${(0.28 * beamStrength).toFixed(3)})`);
       grad.addColorStop(1, 'rgba(150, 200, 255, 0)');
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(hx, hy - 4);
-      ctx.lineTo(hx + beamLen, hy - bodyH * 0.58);
-      ctx.lineTo(hx + beamLen, hy + bodyH * 1.45);
+      ctx.moveTo(hx, hy - 3);
+      ctx.lineTo(hx + beamLen, hy - bodyH * 0.62);
+      ctx.lineTo(hx + beamLen, hy + bodyH * 1.48);
       ctx.lineTo(hx, hy + 8);
       ctx.closePath();
       ctx.fill();
@@ -295,8 +280,8 @@ export class CarRenderer {
     this.drawBrakeAssembly(ctx, fwClamped.x, fwClamped.y, wheelR, upgrades.brakes, -state.angle, false);
 
     // 3. Spinning PNG alloy wheels (drawn BEHIND tt-body.png so tires tuck cleanly UNDER fenders!)
-    this.drawWheel(ctx, wheelImg, rwClamped.x, rwClamped.y, wheelDiam, -state.rearWheel.angle);
-    this.drawWheel(ctx, wheelImg, fwClamped.x, fwClamped.y, wheelDiam, -state.frontWheel.angle);
+    this.drawWheel(ctx, wheelImg, rwClamped.x, rwClamped.y, wheelDiam, -state.rearWheel.angle, upgrades.tires);
+    this.drawWheel(ctx, wheelImg, fwClamped.x, fwClamped.y, wheelDiam, -state.frontWheel.angle, upgrades.tires);
 
     // 4. Chassis assembly ON TOP of wheels (rear spoiler, driver, scarf, body, roof, lights)
     ctx.save();
@@ -371,14 +356,17 @@ export class CarRenderer {
       ctx.restore();
     }
 
-    // 2e. Main recolored Audi TT Roadster body sprite (with pixel-accurate rollbar finish!)
+    // 2e. Main recolored Audi TT Roadster body sprite (pixel-exact PNG mask + rollbar finish!)
     if (bodyImg && bodyImg.naturalWidth) {
-      const recolored = this.getRecoloredBody(bodyImg, loadout.paint, loadout.rollbar);
+      const recolored = this.getRecoloredBody(bodyImg, assets.images.ttBodyMask, loadout.paint, loadout.rollbar);
       ctx.drawImage(recolored, drawXOffset, drawYOffset, bodyW, bodyH);
     } else {
       // Fallback silhouette while assets load
       this.drawFallbackBody(ctx, drawXOffset, drawYOffset, bodyW, bodyH, loadout.paint);
     }
+
+    // 2f. Subtle visible mechanical upgrade details (engine, turbo, fuel)!
+    this.drawMechanicalUpgrades(ctx, drawXOffset, drawYOffset, bodyW, bodyH, upgrades, state.turboBoost);
 
     // 2g. Optional closed black canvas soft-top roof
     if (loadout.roof === 'closed') {
@@ -399,39 +387,123 @@ export class CarRenderer {
       ctx.restore();
     }
 
-    // 2i. Brake light additive glow
-    if (opts.brakeActive) {
+    // 2i. Rear brake light glow (when braking) + subtle rear running light (ONLY at Night!)
+    if (opts.brakeActive || nightAlpha > 0.25) {
       const tx = drawXOffset + TT_ANCHORS.taillight.x * bodyW;
       const ty = drawYOffset + TT_ANCHORS.taillight.y * bodyH;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const rg = ctx.createRadialGradient(tx, ty, 2, tx, ty, bodyW * 0.085);
-      rg.addColorStop(0, 'rgba(255, 50, 35, 0.92)');
-      rg.addColorStop(0.45, 'rgba(255, 25, 20, 0.38)');
+      const intensity = opts.brakeActive ? 0.92 : Math.min(0.45, (nightAlpha - 0.25) * 0.65);
+      const rad = bodyW * (opts.brakeActive ? 0.08 : 0.052);
+      const rg = ctx.createRadialGradient(tx, ty, 2, tx, ty, rad);
+      rg.addColorStop(0, `rgba(255, 45, 30, ${intensity.toFixed(3)})`);
+      rg.addColorStop(0.45, `rgba(255, 25, 20, ${(intensity * 0.42).toFixed(3)})`);
       rg.addColorStop(1, 'rgba(255, 0, 0, 0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.arc(tx, ty, bodyW * 0.085, 0, Math.PI * 2);
+      ctx.arc(tx, ty, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 2j. Headlight lens glow
-    if (opts.isNight || opts.gasActive) {
+    // 2j. Headlight lens glow (STRICTLY automatic at Night — NEVER on acceleration!)
+    if (nightAlpha > 0.25) {
       const lx = drawXOffset + TT_ANCHORS.headlight.x * bodyW;
       const ly = drawYOffset + TT_ANCHORS.headlight.y * bodyH;
+      const s = Math.min(1, (nightAlpha - 0.25) / 0.5);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, bodyW * (opts.isNight ? 0.09 : 0.05));
-      lg.addColorStop(0, opts.isNight ? 'rgba(235, 248, 255, 0.9)' : 'rgba(255, 248, 210, 0.5)');
+      const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, bodyW * 0.09);
+      lg.addColorStop(0, `rgba(235, 248, 255, ${(0.9 * s).toFixed(3)})`);
       lg.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
-      ctx.arc(lx, ly, bodyW * (opts.isNight ? 0.09 : 0.05), 0, Math.PI * 2);
+      ctx.arc(lx, ly, bodyW * 0.09, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  private drawMechanicalUpgrades(
+    ctx: CanvasRenderingContext2D,
+    ox: number,
+    oy: number,
+    w: number,
+    h: number,
+    u: UpgradeLevels,
+    turboBoost: number
+  ): void {
+    ctx.save();
+    // Engine Lv. 2+: tiny red sport side badge behind front fender arch
+    if (u.engine >= 2) {
+      ctx.fillStyle = u.engine >= 5 ? '#facc15' : '#dc2626';
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.roundRect(ox + w * 0.655, oy + h * 0.435, w * 0.032, h * 0.034, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Engine Lv. 4+: sleek carbon hood vent louver
+    if (u.engine >= 4) {
+      ctx.fillStyle = '#1d2128';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ox + w * 0.74, oy + h * 0.345);
+      ctx.lineTo(ox + w * 0.82, oy + h * 0.37);
+      ctx.lineTo(ox + w * 0.81, oy + h * 0.39);
+      ctx.lineTo(ox + w * 0.73, oy + h * 0.365);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Engine Lv. 3+: enlarged chrome / RS oval exhaust tip accent
+    if (u.engine >= 3) {
+      const exX = ox + w * 0.036;
+      const exY = oy + h * 0.875;
+      ctx.strokeStyle = u.engine >= 5 ? '#f59e0b' : '#cbd5e1';
+      ctx.lineWidth = u.engine >= 5 ? 2.6 : 1.8;
+      ctx.beginPath();
+      ctx.ellipse(exX, exY, w * (u.engine >= 5 ? 0.017 : 0.013), h * 0.042, 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Turbo Lv. 2+: finned brushed-aluminum front-mount intercooler peeking in lower intake
+    if (u.turbo >= 2) {
+      const ix = ox + w * 0.945;
+      const iy = oy + h * 0.725;
+      const iw = w * 0.034;
+      const ih = h * 0.135;
+      ctx.fillStyle = '#b9c4cf';
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 0.8;
+      ctx.fillRect(ix, iy, iw, ih);
+      ctx.strokeRect(ix, iy, iw, ih);
+      // Horizontal cooling fins
+      ctx.strokeStyle = 'rgba(30,41,59,0.6)';
+      ctx.lineWidth = 0.7;
+      for (let f = 1; f <= 3; f++) {
+        const fy = iy + (ih * f) / 4;
+        ctx.beginPath();
+        ctx.moveTo(ix + 1, fy);
+        ctx.lineTo(ix + iw - 1, fy);
+        ctx.stroke();
+      }
+      if (u.turbo >= 4 && turboBoost > 0.35) {
+        ctx.fillStyle = `rgba(56,189,248,${(turboBoost * 0.45).toFixed(2)})`;
+        ctx.fillRect(ix, iy, iw, ih);
+      }
+    }
+    // Fuel Lv. 3+: anodized endurance ring around the round aluminum fuel cap
+    if (u.fuel >= 3) {
+      ctx.strokeStyle = u.fuel >= 5 ? '#eab308' : '#ef4444';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(ox + w * 0.201, oy + h * 0.354, w * 0.02, h * 0.056, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -441,7 +513,8 @@ export class CarRenderer {
     cx: number,
     cy: number,
     diam: number,
-    rotRad: number
+    rotRad: number,
+    tireLv = 1
   ): void {
     ctx.save();
     ctx.translate(cx, cy);
@@ -457,6 +530,18 @@ export class CarRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, diam * 0.34, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Tires Lv. 4+: crisp motorsport sidewall stripe arcs rotating with the wheel!
+    if (tireLv >= 4) {
+      ctx.strokeStyle = tireLv >= 5 ? '#facc15' : '#f8fafc';
+      ctx.lineWidth = Math.max(1.6, diam * 0.032);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, diam * 0.435, -0.45, 0.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, diam * 0.435, Math.PI - 0.45, Math.PI + 0.45);
+      ctx.stroke();
     }
     ctx.restore();
   }

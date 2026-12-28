@@ -18,6 +18,7 @@ const MANIFEST_PATH = path.join(ROOT, 'src', 'game', 'assetsManifest.ts');
 const ASSETS = [
   // Car & driver
   { key: 'ttBody', src: 'car/tt-body.png', out: 'car/tt-body.png', mode: 'cutout', maxW: 960, maxH: 480, interiorHoles: false, keyType: 'magenta', pad: 4 },
+  { key: 'ttBodyMask', src: 'car/tt-body-mask.png', out: 'car/tt-body-mask.png', mode: 'opaque', w: 960, h: 285 },
   { key: 'driverTorso', src: 'car/driver-torso.png', out: 'car/driver-torso.png', mode: 'cutout', maxW: 280, maxH: 280, interiorHoles: false, keyType: 'magenta', pad: 3 },
   { key: 'driverHead', src: 'car/driver-head.png', out: 'car/driver-head.png', mode: 'cutout', maxW: 240, maxH: 240, interiorHoles: false, keyType: 'magenta', pad: 3 },
 

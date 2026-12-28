@@ -7,6 +7,7 @@ export interface AssetEntry {
 
 export const ASSETS_MANIFEST = {
   ttBody: { url: './assets/car/tt-body.png', width: 960, height: 285 },
+  ttBodyMask: { url: './assets/car/tt-body-mask.png', width: 960, height: 285 },
   driverTorso: { url: './assets/car/driver-torso.png', width: 280, height: 248 },
   driverHead: { url: './assets/car/driver-head.png', width: 179, height: 240 },
   wheelStock: { url: './assets/wheels/wheel-stock.png', width: 256, height: 256 },

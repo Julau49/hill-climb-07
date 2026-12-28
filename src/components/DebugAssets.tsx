@@ -15,6 +15,9 @@ export function DebugAssets() {
   const [roof, setRoof] = useState<RoofId>('open');
   const [brakeLv, setBrakeLv] = useState(3);
   const [suspLv, setSuspLv] = useState(3);
+  const [engineLv, setEngineLv] = useState(5);
+  const [turboLv, setTurboLv] = useState(4);
+  const [nightFactor, setNightFactor] = useState(0);
 
   useEffect(() => {
     loadAllAssets().then(setAssets);
@@ -71,15 +74,15 @@ export function DebugAssets() {
           airborne: false,
         },
         loadout,
-        { engine: 3, brakes: brakeLv, suspension: suspLv, tires: 3, turbo: 3, fuel: 3 },
-        { pixelsPerMeter: Math.min(w / 5.4, h / 2.6), time: t, brakeActive: true, gasActive: true, showroomMode: true }
+        { engine: engineLv, brakes: brakeLv, suspension: suspLv, tires: 5, turbo: turboLv, fuel: 5 },
+        { pixelsPerMeter: Math.min(w / 5.4, h / 2.6), time: t, brakeActive: false, gasActive: true, nightFactor, showroomMode: true }
       );
       ctx.restore();
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [assets, paint, wheel, spoiler, rollbar, roof, brakeLv, suspLv]);
+  }, [assets, paint, wheel, spoiler, rollbar, roof, brakeLv, suspLv, engineLv, turboLv, nightFactor]);
 
   const entries = Object.entries(ASSETS_MANIFEST);
 
@@ -147,6 +150,18 @@ export function DebugAssets() {
           <label className="space-y-1">
             <span className="text-slate-400">Suspensions Lv.{suspLv}</span>
             <input type="range" min={1} max={5} value={suspLv} onChange={(e) => setSuspLv(Number(e.target.value))} className="w-full" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400">Moteur Lv.{engineLv}</span>
+            <input type="range" min={1} max={5} value={engineLv} onChange={(e) => setEngineLv(Number(e.target.value))} className="w-full" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400">Turbo Lv.{turboLv}</span>
+            <input type="range" min={1} max={5} value={turboLv} onChange={(e) => setTurboLv(Number(e.target.value))} className="w-full" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400">Cycle Nuit ({Math.round(nightFactor * 100)}%)</span>
+            <input type="range" min={0} max={1} step={0.05} value={nightFactor} onChange={(e) => setNightFactor(Number(e.target.value))} className="w-full" />
           </label>
         </div>
       </section>
