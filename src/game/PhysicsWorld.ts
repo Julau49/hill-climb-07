@@ -266,14 +266,14 @@ export class PhysicsWorld {
       linearDamping: 0.015,
     });
 
-    // Main lower tub (balanced inertia so GAS/BRAKE actually pitches & rotates the car!)
+    // Prevent rear bumper clipping through the ground on hard wheelies / landings
     const lowerHull = [
-      planck.Vec2(-1.95, -0.18),
-      planck.Vec2(1.98, -0.18),
-      planck.Vec2(2.05, 0.24),
-      planck.Vec2(1.38, 0.42),
-      planck.Vec2(-1.38, 0.46),
-      planck.Vec2(-1.98, 0.26),
+      planck.Vec2(-2.12, -0.22),
+      planck.Vec2(2.08, -0.22),
+      planck.Vec2(2.12, 0.24),
+      planck.Vec2(1.42, 0.42),
+      planck.Vec2(-1.42, 0.46),
+      planck.Vec2(-2.14, 0.28),
     ];
     // Main lower tub (stable low-CG takeoff + responsive mid-air flips!)
     this.chassis.createFixture(planck.Polygon(lowerHull), {

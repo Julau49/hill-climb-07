@@ -212,6 +212,39 @@ export class CarRenderer {
       ? opts.worldToScreen(state.frontWheel.x, state.frontWheel.y)
       : { x: drawXOffset + TT_ANCHORS.frontWheel.x * bodyW, y: drawYOffset + TT_ANCHORS.frontWheel.y * bodyH + (opts.bodySquash || 0) * -0.18 };
 
+    // Clamp visual wheel vertical travel relative to chassis so wheels NEVER poke through the fender arch or bumper!
+    const clampWheelToArch = (
+      wheelScreen: { x: number; y: number },
+      archLocalX: number,
+      archLocalY: number
+    ) => {
+      if (opts.showroomMode) {
+        // Clamp body dip gently so the wheels remain planted on the podium while tucking under fenders!
+        return {
+          x: carScreen.x + archLocalX,
+          y: carScreen.y + archLocalY + Math.min(wheelR * 0.24, Math.max(-wheelR * 0.14, (opts.bodySquash || 0) * 0.32)),
+        };
+      }
+      // In gameplay, convert wheel center into chassis-local coords, clamp max upward tuck into wheel well
+      const dx = wheelScreen.x - carScreen.x;
+      const dy = wheelScreen.y - (carScreen.y + (opts.bodySquash || 0));
+      const cos = Math.cos(state.angle);
+      const sin = Math.sin(state.angle);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      const clampedLx = Math.max(archLocalX - wheelR * 0.14, Math.min(archLocalX + wheelR * 0.14, lx));
+      const clampedLy = Math.max(archLocalY - wheelR * 0.26, Math.min(archLocalY + wheelR * 0.42, ly));
+      const invCos = Math.cos(-state.angle);
+      const invSin = Math.sin(-state.angle);
+      return {
+        x: carScreen.x + clampedLx * invCos - clampedLy * invSin,
+        y: carScreen.y + (opts.bodySquash || 0) + clampedLx * invSin + clampedLy * invCos,
+      };
+    };
+
+    const rwClamped = clampWheelToArch(rwScreen, drawXOffset + TT_ANCHORS.rearWheel.x * bodyW, drawYOffset + TT_ANCHORS.rearWheel.y * bodyH);
+    const fwClamped = clampWheelToArch(fwScreen, drawXOffset + TT_ANCHORS.frontWheel.x * bodyW, drawYOffset + TT_ANCHORS.frontWheel.y * bodyH);
+
     // Night xenon headlight volumetric cones (drawn BEFORE car for natural beam glow)
     if (opts.isNight) {
       ctx.save();
@@ -236,7 +269,8 @@ export class CarRenderer {
       ctx.restore();
     }
 
-    // 1. Dark inner wheel-well backing + suspension coil springs + dampers (clipped neatly inside wheel arch!)
+    // 1. Dark inner wheel-well backing + suspension coil springs (deepest layer behind wheels)
+    // In showroom mode, keep the dark arch backing anchored to the body (shifts down with bodySquash).
     ctx.save();
     ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
     ctx.rotate(-state.angle);
@@ -251,11 +285,20 @@ export class CarRenderer {
     ctx.save();
     const topRear = this.localToScreen(carScreen, -state.angle, drawXOffset + TT_ANCHORS.rearSuspTop.x * bodyW, drawYOffset + TT_ANCHORS.rearSuspTop.y * bodyH + (opts.bodySquash || 0));
     const topFront = this.localToScreen(carScreen, -state.angle, drawXOffset + TT_ANCHORS.frontSuspTop.x * bodyW, drawYOffset + TT_ANCHORS.frontSuspTop.y * bodyH + (opts.bodySquash || 0));
-    this.drawSuspensionStrut(ctx, topRear, rwScreen, upgrades.suspension, ppm);
-    this.drawSuspensionStrut(ctx, topFront, fwScreen, upgrades.suspension, ppm);
+    // Shorten suspension spring in showroom mode so it compresses cleanly as body dips down
+    this.drawSuspensionStrut(ctx, topRear, rwClamped, upgrades.suspension, ppm);
+    this.drawSuspensionStrut(ctx, topFront, fwClamped, upgrades.suspension, ppm);
     ctx.restore();
 
-    // 2. Chassis assembly (rear spoiler, driver, scarf, body, rollbars, roof, lights)
+    // 2. Brake discs + fixed calipers (drawn BEHIND wheels so open spokes reveal them!)
+    this.drawBrakeAssembly(ctx, rwClamped.x, rwClamped.y, wheelR, upgrades.brakes, -state.angle, true);
+    this.drawBrakeAssembly(ctx, fwClamped.x, fwClamped.y, wheelR, upgrades.brakes, -state.angle, false);
+
+    // 3. Spinning PNG alloy wheels (drawn BEHIND tt-body.png so tires tuck cleanly UNDER fenders!)
+    this.drawWheel(ctx, wheelImg, rwClamped.x, rwClamped.y, wheelDiam, -state.rearWheel.angle);
+    this.drawWheel(ctx, wheelImg, fwClamped.x, fwClamped.y, wheelDiam, -state.frontWheel.angle);
+
+    // 4. Chassis assembly ON TOP of wheels (rear spoiler, driver, scarf, body, roof, lights)
     ctx.save();
     ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
     ctx.rotate(-state.angle);
@@ -390,14 +433,6 @@ export class CarRenderer {
     }
 
     ctx.restore();
-
-    // 3. Brake discs + fixed calipers (drawn BEHIND wheels so open spokes reveal them!)
-    this.drawBrakeAssembly(ctx, rwScreen.x, rwScreen.y, wheelR, upgrades.brakes, -state.angle, true);
-    this.drawBrakeAssembly(ctx, fwScreen.x, fwScreen.y, wheelR, upgrades.brakes, -state.angle, false);
-
-    // 4. Spinning PNG alloy wheels
-    this.drawWheel(ctx, wheelImg, rwScreen.x, rwScreen.y, wheelDiam, -state.rearWheel.angle);
-    this.drawWheel(ctx, wheelImg, fwScreen.x, fwScreen.y, wheelDiam, -state.frontWheel.angle);
   }
 
   private drawWheel(

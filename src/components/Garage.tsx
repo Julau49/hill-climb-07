@@ -35,8 +35,20 @@ type StyleSection = 'wheels' | 'spoilers' | 'paint' | 'details';
 export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GarageProps) {
   const [tab, setTab] = useState<GarageTab>('mech');
   const [styleSection, setStyleSection] = useState<StyleSection>('wheels');
+  const [previewItem, setPreviewItem] = useState<{
+    category: 'wheel' | 'spoiler' | 'paint' | 'rollbar' | 'roof';
+    id: string;
+    name: string;
+    price: number;
+    partsPrice: number;
+  } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef(new CarRenderer());
+
+  // Display loadout overlays any unpurchased previewed cosmetic cleanly
+  const displayLoadout = previewItem
+    ? { ...save.loadout, [previewItem.category]: previewItem.id }
+    : save.loadout;
 
   // Interactive showroom bounce / rev state
   const animRef = useRef({
@@ -68,7 +80,7 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
       st.squashVel = (st.squashVel + force * dt) * Math.pow(0.08, dt);
       st.squash += st.squashVel * dt;
       st.revShake = Math.max(0, st.revShake - dt * 16);
-      st.spoilerExt = save.loadout.spoiler === 'active' ? (Math.sin(now * 0.0018) + 1) * 0.5 : 1;
+      st.spoilerExt = displayLoadout.spoiler === 'active' ? (Math.sin(now * 0.0018) + 1) * 0.5 : 1;
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = canvas.clientWidth;
@@ -135,7 +147,7 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
           speedKmh: 0,
           airborne: false,
         },
-        save.loadout,
+        displayLoadout,
         save.upgrades,
         {
           pixelsPerMeter: ppmShow,
@@ -152,7 +164,7 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [assets, save.loadout, save.upgrades]);
+  }, [assets, displayLoadout, save.upgrades]);
 
   const handleCarPointerDown = () => {
     animRef.current.pressing = true;
@@ -182,96 +194,117 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
     });
   };
 
+  const confirmPreviewPurchase = () => {
+    if (!previewItem) return;
+    const { category, id, price, partsPrice } = previewItem;
+    if (save.credits < price || save.parts < partsPrice) return;
+    soundEngine.playStunt();
+    animRef.current.revShake = 6;
+
+    if (category === 'wheel') {
+      const wid = id as WheelId;
+      onUpdateSave({
+        ...save,
+        credits: save.credits - price,
+        parts: save.parts - partsPrice,
+        unlocked: { ...save.unlocked, wheels: [...save.unlocked.wheels, wid] },
+        loadout: { ...save.loadout, wheel: wid },
+      });
+    } else if (category === 'spoiler') {
+      const sid = id as SpoilerId;
+      onUpdateSave({
+        ...save,
+        credits: save.credits - price,
+        parts: save.parts - partsPrice,
+        unlocked: { ...save.unlocked, spoilers: [...save.unlocked.spoilers, sid] },
+        loadout: { ...save.loadout, spoiler: sid },
+      });
+    } else if (category === 'paint') {
+      const pid = id as PaintId;
+      onUpdateSave({
+        ...save,
+        credits: save.credits - price,
+        unlocked: { ...save.unlocked, paints: [...save.unlocked.paints, pid] },
+        loadout: { ...save.loadout, paint: pid },
+      });
+    } else if (category === 'rollbar') {
+      const rid = id as RollbarId;
+      onUpdateSave({
+        ...save,
+        credits: save.credits - price,
+        unlocked: { ...save.unlocked, rollbars: [...save.unlocked.rollbars, rid] },
+        loadout: { ...save.loadout, rollbar: rid },
+      });
+    } else if (category === 'roof') {
+      const rfid = id as RoofId;
+      onUpdateSave({
+        ...save,
+        credits: save.credits - price,
+        unlocked: { ...save.unlocked, roofs: [...save.unlocked.roofs, rfid] },
+        loadout: { ...save.loadout, roof: rfid },
+      });
+    }
+    setPreviewItem(null);
+  };
+
   const selectWheel = (id: WheelId) => {
     const spec = WHEELS.find((w) => w.id === id)!;
     const owned = save.unlocked.wheels.includes(id);
+    soundEngine.playClick();
     if (owned) {
-      soundEngine.playClick();
+      setPreviewItem(null);
       onUpdateSave({ ...save, loadout: { ...save.loadout, wheel: id } });
       return;
     }
-    if (save.credits < spec.price || save.parts < spec.partsPrice) return;
-    soundEngine.playStunt();
-    onUpdateSave({
-      ...save,
-      credits: save.credits - spec.price,
-      parts: save.parts - spec.partsPrice,
-      unlocked: { ...save.unlocked, wheels: [...save.unlocked.wheels, id] },
-      loadout: { ...save.loadout, wheel: id },
-    });
+    setPreviewItem({ category: 'wheel', id, name: spec.name, price: spec.price, partsPrice: spec.partsPrice });
   };
 
   const selectSpoiler = (id: SpoilerId) => {
     const spec = SPOILERS.find((s) => s.id === id)!;
     const owned = save.unlocked.spoilers.includes(id);
+    soundEngine.playClick();
     if (owned) {
-      soundEngine.playClick();
+      setPreviewItem(null);
       onUpdateSave({ ...save, loadout: { ...save.loadout, spoiler: id } });
       return;
     }
-    if (save.credits < spec.price || save.parts < spec.partsPrice) return;
-    soundEngine.playStunt();
-    onUpdateSave({
-      ...save,
-      credits: save.credits - spec.price,
-      parts: save.parts - spec.partsPrice,
-      unlocked: { ...save.unlocked, spoilers: [...save.unlocked.spoilers, id] },
-      loadout: { ...save.loadout, spoiler: id },
-    });
+    setPreviewItem({ category: 'spoiler', id, name: spec.name, price: spec.price, partsPrice: spec.partsPrice });
   };
 
   const selectPaint = (id: PaintId) => {
     const spec = PAINTS.find((p) => p.id === id)!;
     const owned = save.unlocked.paints.includes(id);
+    soundEngine.playClick();
     if (owned) {
-      soundEngine.playClick();
+      setPreviewItem(null);
       onUpdateSave({ ...save, loadout: { ...save.loadout, paint: id } });
       return;
     }
-    if (save.credits < spec.price) return;
-    soundEngine.playStunt();
-    onUpdateSave({
-      ...save,
-      credits: save.credits - spec.price,
-      unlocked: { ...save.unlocked, paints: [...save.unlocked.paints, id] },
-      loadout: { ...save.loadout, paint: id },
-    });
+    setPreviewItem({ category: 'paint', id, name: spec.name, price: spec.price, partsPrice: 0 });
   };
 
   const selectRollbar = (id: RollbarId) => {
     const spec = ROLLBARS.find((r) => r.id === id)!;
     const owned = save.unlocked.rollbars.includes(id);
+    soundEngine.playClick();
     if (owned) {
-      soundEngine.playClick();
+      setPreviewItem(null);
       onUpdateSave({ ...save, loadout: { ...save.loadout, rollbar: id } });
       return;
     }
-    if (save.credits < spec.price) return;
-    soundEngine.playStunt();
-    onUpdateSave({
-      ...save,
-      credits: save.credits - spec.price,
-      unlocked: { ...save.unlocked, rollbars: [...save.unlocked.rollbars, id] },
-      loadout: { ...save.loadout, rollbar: id },
-    });
+    setPreviewItem({ category: 'rollbar', id, name: spec.name, price: spec.price, partsPrice: 0 });
   };
 
   const selectRoof = (id: RoofId) => {
     const spec = ROOFS.find((r) => r.id === id)!;
     const owned = save.unlocked.roofs.includes(id);
+    soundEngine.playClick();
     if (owned) {
-      soundEngine.playClick();
+      setPreviewItem(null);
       onUpdateSave({ ...save, loadout: { ...save.loadout, roof: id } });
       return;
     }
-    if (save.credits < spec.price) return;
-    soundEngine.playStunt();
-    onUpdateSave({
-      ...save,
-      credits: save.credits - spec.price,
-      unlocked: { ...save.unlocked, roofs: [...save.unlocked.roofs, id] },
-      loadout: { ...save.loadout, roof: id },
-    });
+    setPreviewItem({ category: 'roof', id, name: spec.name, price: spec.price, partsPrice: 0 });
   };
 
   return (
@@ -327,10 +360,47 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
             className="w-full h-full block cursor-pointer touch-none"
           />
           <div className="absolute left-3 bottom-2.5 flex items-center gap-1.5 text-[10px] text-slate-300/90 pointer-events-none bg-black/45 px-2 py-0.5 rounded-full">
-            <span>{PAINTS.find((p) => p.id === save.loadout.paint)?.name}</span>
+            <span>{PAINTS.find((p) => p.id === displayLoadout.paint)?.name}</span>
             <span>•</span>
-            <span>{WHEELS.find((w) => w.id === save.loadout.wheel)?.name}</span>
+            <span>{WHEELS.find((w) => w.id === displayLoadout.wheel)?.name}</span>
           </div>
+
+          {/* Explicit Preview -> Confirm Purchase Bar (never auto-buys on first click!) */}
+          {previewItem && (() => {
+            const canBuy = save.credits >= previewItem.price && save.parts >= previewItem.partsPrice;
+            return (
+              <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/75 border border-amber-400/55 backdrop-blur-md shadow-lg">
+                <div className="min-w-0">
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-amber-300">
+                    Aperçu (non acheté)
+                  </div>
+                  <div className="text-xs font-black text-white truncate">{previewItem.name}</div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewItem(null)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-200 transition"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canBuy}
+                    onClick={confirmPreviewPurchase}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition ${
+                      canBuy
+                        ? 'bg-amber-400 hover:bg-amber-300 text-[#261602] active:scale-95'
+                        : 'bg-white/10 text-slate-400 border border-white/15 cursor-not-allowed'
+                    }`}
+                  >
+                    Acheter ★ {previewItem.price.toLocaleString('fr-FR')}
+                    {previewItem.partsPrice > 0 ? ` • ⚙ ${previewItem.partsPrice}` : ''}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Right Controls Panel */}
@@ -339,7 +409,10 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
           <div className="grid grid-cols-2 gap-1.5 mb-2.5">
             <button
               type="button"
-              onClick={() => setTab('mech')}
+              onClick={() => {
+                setPreviewItem(null);
+                setTab('mech');
+              }}
               className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-black transition ${
                 tab === 'mech'
                   ? 'bg-amber-400 text-[#261602] shadow'
