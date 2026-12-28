@@ -1,6 +1,7 @@
 import type { BiomeSpec } from './catalog';
 import type { LoadedAssets } from './CarRenderer';
 import type { Collectible, RoadsideProp, TerrainFeature, TerrainGenerator } from './TerrainGenerator';
+import type { SceneryZone } from './types';
 
 export interface Particle {
   x: number; // world meters (Y-up)
@@ -127,7 +128,7 @@ export class EnvironmentRenderer {
     }
   }
 
-  /** Renders 5-layer atmospheric parallax backdrop behind the world. */
+  /** Renders 5-layer atmospheric parallax backdrop with smooth crossfade between evolving scenery zones. */
   public drawBackground(
     ctx: CanvasRenderingContext2D,
     assets: LoadedAssets,
@@ -136,44 +137,58 @@ export class EnvironmentRenderer {
     height: number,
     camX: number,
     camY: number,
-    time: number
+    time: number,
+    zoneA?: SceneryZone,
+    zoneB?: SceneryZone,
+    blend = 0
   ): void {
-    // 1. Sky gradient base
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, biome.skyTop);
-    sky.addColorStop(1, biome.skyBottom);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
+    const drawSingleZone = (bgKey: string, skyTop: string, skyBot: string, isNight: boolean, alpha: number) => {
+      if (alpha <= 0.005) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, skyTop);
+      sky.addColorStop(1, skyBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
 
-    const bgImg = assets.images[biome.bgAsset];
-    if (bgImg && bgImg.naturalWidth > 0) {
-      // Seamless horizontally tiled illustrated panorama
-      const drawH = height * 0.88;
-      const drawW = drawH * (bgImg.naturalWidth / bgImg.naturalHeight);
-      const scrollX = ((camX * 7.5) % drawW + drawW) % drawW;
-      const offsetY = Math.max(-45, Math.min(35, camY * 1.4));
-      for (let x = -scrollX - drawW; x < width + drawW; x += drawW) {
-        ctx.drawImage(bgImg, Math.floor(x), Math.floor(offsetY), Math.ceil(drawW) + 1, Math.ceil(drawH));
+      const bgImg = assets.images[bgKey];
+      if (bgImg && bgImg.naturalWidth > 0) {
+        const drawH = height * 0.9;
+        const drawW = drawH * (bgImg.naturalWidth / bgImg.naturalHeight);
+        const scrollX = ((camX * 7.5) % drawW + drawW) % drawW;
+        const offsetY = Math.max(-45, Math.min(35, camY * 1.4));
+        for (let x = -scrollX - drawW; x < width + drawW; x += drawW) {
+          ctx.drawImage(bgImg, Math.floor(x), Math.floor(offsetY), Math.ceil(drawW) + 1, Math.ceil(drawH));
+        }
+      } else {
+        this.drawProceduralParallax(ctx, biome, width, height, camX, camY, time);
+      }
+
+      if (!isNight) {
+        ctx.globalCompositeOperation = 'screen';
+        const beamX = width * 0.84;
+        const beamGrad = ctx.createRadialGradient(beamX, height * 0.14, 10, beamX, height * 0.14, width * 0.65);
+        beamGrad.addColorStop(0, 'rgba(255,232,175,0.28)');
+        beamGrad.addColorStop(0.5, 'rgba(255,212,135,0.10)');
+        beamGrad.addColorStop(1, 'rgba(255,200,120,0)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
+      ctx.restore();
+    };
+
+    if (zoneA) {
+      drawSingleZone(zoneA.bgAsset, zoneA.skyTop, zoneA.skyBottom, Boolean(zoneA.isNight), 1);
+      if (zoneB && blend > 0.01) {
+        drawSingleZone(zoneB.bgAsset, zoneB.skyTop, zoneB.skyBottom, Boolean(zoneB.isNight), blend);
       }
     } else {
-      // Rich multi-layer illustrated vector parallax fallback matching reference-style.jpg
-      this.drawProceduralParallax(ctx, biome, width, height, camX, camY, time);
+      drawSingleZone(biome.bgAsset, biome.skyTop, biome.skyBottom, Boolean(biome.isNight), 1);
     }
 
-    // Soft atmospheric golden sunbeams / mist
-    if (!biome.isNight) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      const beamX = width * 0.84;
-      const beamGrad = ctx.createRadialGradient(beamX, height * 0.14, 10, beamX, height * 0.14, width * 0.65);
-      beamGrad.addColorStop(0, biome.id === 'coast' ? 'rgba(255,252,225,0.34)' : 'rgba(255,228,162,0.42)');
-      beamGrad.addColorStop(0.5, 'rgba(255,212,135,0.12)');
-      beamGrad.addColorStop(1, 'rgba(255,200,120,0)');
-      ctx.fillStyle = beamGrad;
-      ctx.fillRect(0, 0, width, height);
-      ctx.restore();
-    } else {
-      // Subtle moon & stars in Night Rain biome
+    const nightActive = Boolean(zoneB && blend > 0.5 ? zoneB.isNight : zoneA ? zoneA.isNight : biome.isNight);
+    if (nightActive) {
       ctx.save();
       ctx.fillStyle = 'rgba(220,235,255,0.75)';
       for (let i = 0; i < 38; i++) {
@@ -182,20 +197,9 @@ export class EnvironmentRenderer {
         const twinkle = 0.45 + Math.sin(time * 2.2 + i) * 0.35;
         ctx.globalAlpha = twinkle;
         ctx.beginPath();
-        ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
+        ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
-      const mx = width * 0.78;
-      const my = height * 0.2;
-      const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 95);
-      mg.addColorStop(0, 'rgba(226, 238, 255, 0.92)');
-      mg.addColorStop(0.28, 'rgba(180, 208, 250, 0.32)');
-      mg.addColorStop(1, 'rgba(120, 160, 220, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(mx, my, 95, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
   }

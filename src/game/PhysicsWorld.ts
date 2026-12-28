@@ -132,7 +132,7 @@ export class PhysicsWorld {
     });
     this.terrainFixtures = [];
     this.builtUpToX = -999;
-    this.terrain.reset(biome, Math.floor(Math.random() * 1_000_000) + Date.now());
+    this.terrain.reset(biome, ((Math.random() * 0xffffffff) ^ Date.now()) >>> 0);
 
     this.setupContacts();
     this.buildInitialTerrain();
@@ -559,9 +559,9 @@ export class PhysicsWorld {
     } else {
       if (this.wasAirborne && this.airTime > 0.65) {
         if (this.airTime >= 1.65) {
-          this.callbacks.onStunt({ label: 'BIG AIR!', reward: 500 });
+          this.callbacks.onStunt({ label: 'BIG AIR!', reward: 75 });
         } else {
-          this.callbacks.onStunt({ label: 'AIR TIME', reward: 180 });
+          this.callbacks.onStunt({ label: 'AIR TIME', reward: 25 });
         }
         // Check flips
         const flips = Math.floor(Math.abs(this.airAngleAccum) / (Math.PI * 1.65));
@@ -569,13 +569,13 @@ export class PhysicsWorld {
           const isBack = this.airAngleAccum > 0;
           this.callbacks.onStunt({
             label: flips > 1 ? `${flips}× ${isBack ? 'BACKFLIP' : 'FRONTFLIP'}!` : isBack ? 'BACKFLIP!' : 'FRONTFLIP!',
-            reward: 1000 * flips,
+            reward: 150 * flips,
           });
         }
         // Perfect landing if roughly aligned with slope
         const slope = this.terrain.getSlopeAngleAt(this.chassis.getPosition().x);
         if (Math.abs(angle - slope) < 0.14 && vel.x > 6 && this.airTime > 0.85) {
-          this.callbacks.onStunt({ label: 'ATTERRISSAGE PARFAIT', reward: 250 });
+          this.callbacks.onStunt({ label: 'ATTERRISSAGE PARFAIT', reward: 50 });
         }
       }
       this.airTime = 0;
@@ -585,7 +585,7 @@ export class PhysicsWorld {
       if (this.rearGrounded && !this.frontGrounded && vel.x > 2.5) {
         this.wheelieTime += dt;
         if (this.wheelieTime >= 1.15) {
-          this.callbacks.onStunt({ label: 'WHEELIE!', reward: 200 });
+          this.callbacks.onStunt({ label: 'WHEELIE!', reward: 35 });
           this.wheelieTime = 0;
         }
       } else {

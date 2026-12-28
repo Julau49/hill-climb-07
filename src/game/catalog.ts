@@ -4,10 +4,78 @@ import type {
   RollbarId,
   RoofId,
   SaveData,
+  SceneryZone,
   SpoilerId,
   UpgradeKey,
   WheelId,
 } from './types';
+
+/**
+ * Dynamic landscape progression along a single run (changes every 220 m with smooth crossfade!).
+ * Col Alpin -> Forêt Émeraude -> Côte & Plage -> Canyon Rouge -> Volcan Magma -> Glacier Arctique -> Col de Nuit
+ */
+export const SCENERY_JOURNEY: SceneryZone[] = [
+  {
+    id: 'alpine',
+    name: 'COL ALPIN',
+    bgAsset: 'biomeAlpineBg',
+    skyTop: '#d7b58a',
+    skyBottom: '#f7d89c',
+    dustColor: 'rgba(182, 166, 140, 0.58)',
+  },
+  {
+    id: 'forest',
+    name: 'FORÊT ÉMERAUDE',
+    bgAsset: 'biomeForestBg',
+    skyTop: '#4e8a7d',
+    skyBottom: '#d9ebd3',
+    dustColor: 'rgba(128, 152, 118, 0.55)',
+  },
+  {
+    id: 'coast',
+    name: 'CÔTE & PLAGE',
+    bgAsset: 'biomeCoastBg',
+    skyTop: '#3e8ed0',
+    skyBottom: '#bce4ff',
+    dustColor: 'rgba(218, 208, 178, 0.55)',
+  },
+  {
+    id: 'canyon',
+    name: 'CANYON ROUGE',
+    bgAsset: 'biomeCanyonBg',
+    skyTop: '#c45b33',
+    skyBottom: '#f7b26b',
+    dustColor: 'rgba(218, 128, 72, 0.62)',
+  },
+  {
+    id: 'volcano',
+    name: 'VOLCAN MAGMA',
+    bgAsset: 'biomeVolcanoBg',
+    skyTop: '#240f12',
+    skyBottom: '#d9531e',
+    dustColor: 'rgba(110, 74, 62, 0.62)',
+  },
+  {
+    id: 'glacier',
+    name: 'GLACIER ARCTIQUE',
+    bgAsset: 'biomeGlacierBg',
+    skyTop: '#16385c',
+    skyBottom: '#c9edff',
+    dustColor: 'rgba(220, 240, 255, 0.62)',
+  },
+  {
+    id: 'night',
+    name: 'COL DE NUIT',
+    bgAsset: 'biomeNightBg',
+    skyTop: '#0d1527',
+    skyBottom: '#1f3050',
+    isNight: true,
+    hasRain: true,
+    dustColor: 'rgba(130, 150, 185, 0.42)',
+  },
+];
+
+export const ZONE_LENGTH_M = 220;
 
 export interface UpgradeSpec {
   key: UpgradeKey;

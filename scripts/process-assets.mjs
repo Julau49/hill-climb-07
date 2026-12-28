@@ -54,6 +54,11 @@ const ASSETS = [
   { key: 'biomeNightGround', src: 'biomes/night-ground.png', out: 'biomes/night-ground.png', mode: 'opaque', w: 512, h: 512 },
   { key: 'biomeNightBg', src: 'biomes/night-bg.png', out: 'biomes/night-bg.png', mode: 'opaque', w: 1600, h: 720 },
 
+  // Additional evolving biomes
+  { key: 'biomeForestBg', src: 'biomes/forest-bg.png', out: 'biomes/forest-bg.png', mode: 'opaque', w: 1600, h: 720 },
+  { key: 'biomeVolcanoBg', src: 'biomes/volcano-bg.png', out: 'biomes/volcano-bg.png', mode: 'opaque', w: 1600, h: 720 },
+  { key: 'biomeGlacierBg', src: 'biomes/glacier-bg.png', out: 'biomes/glacier-bg.png', mode: 'opaque', w: 1600, h: 720 },
+
   // App Icon
   { key: 'pwaIcon', src: 'icon.png', mode: 'icon' },
 ];

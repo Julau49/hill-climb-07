@@ -1,7 +1,7 @@
 import { TT_ANCHORS } from './carAnchors';
 import { getPaintSpec, getSpoilerSpec, getWheelSpec } from './catalog';
 import type { CarTransformSnapshot } from './PhysicsWorld';
-import type { CosmeticLoadout, PaintId, UpgradeLevels } from './types';
+import type { CosmeticLoadout, PaintId, RollbarId, UpgradeLevels } from './types';
 
 export interface LoadedAssets {
   images: Record<string, HTMLImageElement>;
@@ -17,7 +17,7 @@ export interface LoadedAssets {
  * - Animated red/white striped scarf, exhaust flames, additive xenon/brake lights
  */
 export class CarRenderer {
-  private paintCache = new Map<PaintId, HTMLCanvasElement | OffscreenCanvas>();
+  private paintCache = new Map<string, HTMLCanvasElement>();
   private scarfPoints: { x: number; y: number }[] = [];
   private flameTimer = 0;
 
@@ -36,13 +36,21 @@ export class CarRenderer {
   }
 
   /**
-   * Returns a cached version of tt-body.png where ONLY neutral silver metallic body
-   * pixels are recolored, preserving glass, red taillight, amber/clear headlight,
-   * dark cockpit interior, chrome trim, and brushed aluminum speculars.
+   * Returns a cached version of tt-body.png where:
+   *  - ONLY neutral metallic silver body pixels are recolored (pixel-accurate exclusion masks
+   *    protect the ENTIRE taillight cluster, headlight projector housing, foglight grille,
+   *    exhaust tip, round aluminum fuel cap, windshield glass & interior!)
+   *  - Rollbar finish ('alu' | 'black' | 'carbon') is applied directly to the EXACT roll-hoop
+   *    pixels (NO misplaced floating arcs!).
    */
-  public getRecoloredBody(bodyImg: HTMLImageElement, paintId: PaintId): HTMLImageElement | HTMLCanvasElement | OffscreenCanvas {
-    if (paintId === 'silver') return bodyImg;
-    const cached = this.paintCache.get(paintId);
+  public getRecoloredBody(
+    bodyImg: HTMLImageElement,
+    paintId: PaintId,
+    rollbarId: RollbarId
+  ): HTMLImageElement | HTMLCanvasElement {
+    if (paintId === 'silver' && rollbarId === 'alu') return bodyImg;
+    const cacheKey = `${paintId}|${rollbarId}`;
+    const cached = this.paintCache.get(cacheKey);
     if (cached) return cached;
 
     const w = bodyImg.naturalWidth || bodyImg.width;
@@ -61,6 +69,30 @@ export class CarRenderer {
     const paint = getPaintSpec(paintId);
     const [tr, tg, tb] = paint.rgb;
 
+    // Exact polygon / ellipse protection helpers (measured directly on 960x285 tt-body.png!)
+    const inTailLight = (xn: number, yn: number) =>
+      xn >= 0.022 && xn <= 0.132 && yn >= 0.335 && yn <= 0.515 &&
+      (yn <= 0.36 + (xn - 0.02) * 1.65) && (xn <= 0.128 - (yn - 0.42) * 0.45);
+
+    const inHeadLight = (xn: number, yn: number) =>
+      xn >= 0.872 && xn <= 0.992 && yn >= 0.468 && yn <= 0.635;
+
+    const inFuelCap = (xn: number, yn: number) => {
+      // Aspect-corrected circle around (0.200, 0.352) on 960x285
+      const dx = (xn - 0.200) * (960 / 285);
+      const dy = yn - 0.352;
+      return dx * dx + dy * dy < 0.0052;
+    };
+
+    const inRollHoop = (xn: number, yn: number) =>
+      xn >= 0.312 && xn <= 0.364 && yn >= 0.052 && yn <= 0.278;
+
+    const inExhaust = (xn: number, yn: number) =>
+      xn <= 0.068 && yn >= 0.775;
+
+    const inFrontGrille = (xn: number, yn: number) =>
+      xn >= 0.935 && yn >= 0.685;
+
     for (let y = 0; y < h; y++) {
       const yn = y / h;
       for (let x = 0; x < w; x++) {
@@ -78,20 +110,36 @@ export class CarRenderer {
         const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         const sat = max > 0 ? (max - min) / max : 0;
 
-        // Skip saturated areas (red taillight, amber indicator, blue glass tints)
-        if (sat > 0.24) continue;
-        // Skip deep black interiors, tire wells & ink outlines
-        if (lum < 0.24) continue;
-        // Protect windshield glass & upper cockpit roll hoops zone
-        if (yn < 0.34 && xn > 0.28 && xn < 0.72) continue;
-        // Protect circular aluminum fuel cap on rear quarter panel (960x285 exact)
-        const dxCap = xn - 0.202;
-        const dyCap = yn - 0.355;
-        if (dxCap * dxCap + dyCap * dyCap * 0.22 < 0.0005) continue;
-        // Protect front headlight crystal housing
-        if (xn > 0.87 && xn < 0.985 && yn > 0.48 && yn < 0.63) continue;
+        // 1. Pixel-exact Rollbar finish ONLY on the real brushed aluminum roll hoops!
+        if (inRollHoop(xn, yn) && sat < 0.22 && lum > 0.38) {
+          if (rollbarId === 'black') {
+            const spec = lum > 0.85 ? 1.0 : 0.16;
+            d[i] = Math.min(255, Math.round(r * spec * 0.65));
+            d[i + 1] = Math.min(255, Math.round(g * spec * 0.68));
+            d[i + 2] = Math.min(255, Math.round(b * spec * 0.76));
+          } else if (rollbarId === 'carbon') {
+            const weave = ((x >> 1) + (y >> 1)) % 2 === 0 ? 0.24 : 0.38;
+            const s = weave * (0.55 + lum * 0.75);
+            d[i] = Math.round(r * s);
+            d[i + 1] = Math.round(g * s);
+            d[i + 2] = Math.round(b * s * 1.05);
+          }
+          continue;
+        }
 
-        // Blend metallic shading curve so specular highlights stay crisp and luminous
+        // Skip body recolor if original silver
+        if (paintId === 'silver') continue;
+
+        // Protect non-body details accurately (ZERO bleed onto lights, chrome, glass, interior!)
+        if (inTailLight(xn, yn)) continue;
+        if (inHeadLight(xn, yn)) continue;
+        if (inFuelCap(xn, yn)) continue;
+        if (inExhaust(xn, yn)) continue;
+        if (inFrontGrille(xn, yn)) continue;
+        if (yn < 0.335 && xn > 0.28 && xn < 0.74) continue; // windshield glass & cabin
+        if (sat > 0.22) continue;
+        if (lum < 0.24) continue;
+
         const baseLum = lum / 0.72;
         const shade = Math.min(1.38, Math.pow(baseLum, paint.matte ? 1.05 : 0.92));
         const spec = !paint.matte && lum > 0.84 ? (lum - 0.84) * 2.2 * paint.metallicBoost : 0;
@@ -100,8 +148,7 @@ export class CarRenderer {
         const ng = Math.min(255, Math.round(tg * shade + spec * (255 - tg)));
         const nb = Math.min(255, Math.round(tb * shade + spec * (255 - tb)));
 
-        // Soft transition at saturation edges
-        const mask = sat < 0.15 ? 1 : (0.24 - sat) / 0.09;
+        const mask = sat < 0.14 ? 1 : (0.22 - sat) / 0.08;
         d[i] = Math.round(r + (nr - r) * mask);
         d[i + 1] = Math.round(g + (ng - g) * mask);
         d[i + 2] = Math.round(b + (nb - b) * mask);
@@ -109,7 +156,7 @@ export class CarRenderer {
     }
 
     ctx.putImageData(imgData, 0, 0);
-    this.paintCache.set(paintId, canvas);
+    this.paintCache.set(cacheKey, canvas);
     return canvas;
   }
 
@@ -281,33 +328,13 @@ export class CarRenderer {
       ctx.restore();
     }
 
-    // 2e. Main recolored Audi TT Roadster body sprite
+    // 2e. Main recolored Audi TT Roadster body sprite (with pixel-accurate rollbar finish!)
     if (bodyImg && bodyImg.naturalWidth) {
-      const recolored = this.getRecoloredBody(bodyImg, loadout.paint);
+      const recolored = this.getRecoloredBody(bodyImg, loadout.paint, loadout.rollbar);
       ctx.drawImage(recolored, drawXOffset, drawYOffset, bodyW, bodyH);
     } else {
       // Fallback silhouette while assets load
       this.drawFallbackBody(ctx, drawXOffset, drawYOffset, bodyW, bodyH, loadout.paint);
-    }
-
-    // 2f. Subtle rollbar finish tint overlay (black gloss / carbon)
-    if (loadout.rollbar !== 'alu' && loadout.roof === 'open') {
-      const color = loadout.rollbar === 'carbon' ? 'rgba(34,38,44,0.78)' : 'rgba(12,14,18,0.82)';
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(3, bodyW * 0.012);
-      for (const rb of [TT_ANCHORS.rollbarRear, TT_ANCHORS.rollbarFront]) {
-        ctx.beginPath();
-        ctx.arc(
-          drawXOffset + rb.x * bodyW,
-          drawYOffset + rb.y * bodyH,
-          rb.w * bodyW * 0.52,
-          Math.PI * 1.05,
-          Math.PI * 1.95
-        );
-        ctx.stroke();
-      }
-      ctx.restore();
     }
 
     // 2g. Optional closed black canvas soft-top roof

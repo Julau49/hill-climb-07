@@ -1,5 +1,16 @@
 export type BiomeId = 'alpine' | 'coast' | 'canyon' | 'night';
 
+export interface SceneryZone {
+  id: string;
+  name: string;
+  bgAsset: string;
+  skyTop: string;
+  skyBottom: string;
+  isNight?: boolean;
+  hasRain?: boolean;
+  dustColor: string;
+}
+
 export type WheelId = 'stock' | 'rotor' | 'bbs' | 'sport5' | 'rally';
 
 export type SpoilerId = 'active' | 'lip' | 'ttrs' | 'gt3';

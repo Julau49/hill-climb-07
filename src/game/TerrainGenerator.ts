@@ -122,16 +122,12 @@ export class TerrainGenerator {
   }
 
   private init(): void {
-    // Short flat starting launchpad -> immediately into a real rolling crest & jump!
+    // Only the tiny flat launchpad (0..9m) is fixed — everything after is 100% randomly generated!
     this.controlPoints.push({ x: -28, y: 6.0 });
     this.controlPoints.push({ x: -16, y: 0.6 });
     this.controlPoints.push({ x: -4, y: 0 });
-    this.controlPoints.push({ x: 8, y: 0 });
-    this.controlPoints.push({ x: 16, y: 1.4 });
-    this.controlPoints.push({ x: 24, y: 4.8 }); // first real fun crest right away!
-    this.controlPoints.push({ x: 34, y: 0.2 }); // satisfying downhill drop
-    this.controlPoints.push({ x: 44, y: -1.4 });
-    this.nextControlX = 44;
+    this.controlPoints.push({ x: 9, y: 0 });
+    this.nextControlX = 9;
     this.extendTo(200);
   }
 
@@ -153,12 +149,12 @@ export class TerrainGenerator {
     this.archetypeCounter++;
     const roll = this.rng();
 
-    // First guaranteed wooden jump ramp around ~50-65m so player feels real HCR air immediately!
+    // Truly random procedural sequence right from the start!
     let mode: 'hills' | 'ramp' | 'whoops' | 'obstacles' | 'steepClimb';
-    if (this.archetypeCounter === 1) mode = 'ramp';
-    else if (this.archetypeCounter === 2) mode = 'hills';
-    else if (this.archetypeCounter === 3) mode = 'whoops';
-    else if (roll < 0.24) mode = 'ramp';
+    if (this.archetypeCounter === 1) {
+      const opening: ('hills' | 'ramp' | 'whoops')[] = ['hills', 'ramp', 'whoops'];
+      mode = opening[Math.floor(this.rng() * opening.length)];
+    } else if (roll < 0.24) mode = 'ramp';
     else if (roll < 0.44) mode = 'whoops';
     else if (roll < 0.62) mode = 'obstacles';
     else if (roll < 0.78) mode = 'steepClimb';
@@ -190,18 +186,22 @@ export class TerrainGenerator {
       // Dramatic launch drop into deep landing basin
       const gapW = 11.5 + t * 2.5;
       const valley = this.pushControl(gapW, -(rampH + 2.8 + t * 1.0));
-      // Ballistic arc of gold/ruby coins reachable ONLY by hitting the ramp with speed!
+      // Balanced jump coin arc (silver leading up to 1–2 gold, rare ruby past 250 m!)
       const arcCount = 5;
       for (let i = 0; i < arcCount; i++) {
         const f = i / (arcCount - 1);
         const cx = lip.x + 1.8 + f * (gapW * 0.85);
         const cy = lip.y + 1.2 + Math.sin(f * Math.PI) * (2.6 + t * 0.8) - f * 2.2;
+        const isApex = i === 2;
+        const isRuby = isApex && dist > 250 && this.rng() > 0.72;
+        const kind: CollectibleKind = isRuby ? 'ruby' : isApex ? 'gold' : 'silver';
+        const base = isRuby ? 120 : isApex ? 40 : 15;
         this.collectibles.push({
           id: this.nextId++,
-          kind: i === 2 && this.rng() > 0.65 ? 'ruby' : 'gold',
+          kind,
           x: cx,
           y: cy,
-          value: Math.round((i === 2 && this.rng() > 0.65 ? 500 : 100) * this.biome.coinMultiplier),
+          value: Math.round(base * this.biome.coinMultiplier),
           collected: false,
           bobPhase: i * 0.4,
         });
@@ -223,7 +223,7 @@ export class TerrainGenerator {
             kind: 'silver',
             x: crest.x,
             y: crest.y + 1.15,
-            value: Math.round(25 * this.biome.coinMultiplier),
+            value: Math.round(15 * this.biome.coinMultiplier),
             collected: false,
             bobPhase: i * 0.6,
           });
@@ -268,7 +268,7 @@ export class TerrainGenerator {
       // Tiny sharp crest then thrilling plunge!
       const peak2 = this.pushControl(5.5, 0.8);
       this.pushControl(11 + this.rng() * 3, -(climbH * 0.85));
-      // Coins climbing the slope (right near road surface so real driving collects them)
+      // Balanced coins climbing the slope
       for (let i = 0; i < 4; i++) {
         const f = (i + 0.5) / 4;
         this.collectibles.push({
@@ -276,7 +276,7 @@ export class TerrainGenerator {
           kind: i === 3 ? 'gold' : 'copper',
           x: base.x + f * climbW,
           y: base.y + f * climbH + 0.9,
-          value: Math.round((i === 3 ? 100 : 5) * this.biome.coinMultiplier),
+          value: Math.round((i === 3 ? 40 : 5) * this.biome.coinMultiplier),
           collected: false,
           bobPhase: i * 0.5,
         });
@@ -428,19 +428,19 @@ export class TerrainGenerator {
       return;
     }
 
-    // Regular road-hugging coin trails (avoid overlapping ramp arcs)
-    if (x > 20 && x > this.lastCoinArcEndX && Math.floor(x) % 18 === 0 && this.rng() < 0.58) {
+    // Balanced road-hugging coin trails (copper 5, silver 15, rare gold 40)
+    if (x > 20 && x > this.lastCoinArcEndX && Math.floor(x) % 24 === 0 && this.rng() < 0.55) {
       const count = 4 + Math.floor(this.rng() * 3);
       const roll = this.rng();
       const mult = this.biome.coinMultiplier;
       let kind: CollectibleKind = 'copper';
       let baseVal = 5;
-      if (roll > 0.85) {
+      if (roll > 0.9) {
         kind = 'gold';
-        baseVal = 100;
-      } else if (roll > 0.45) {
+        baseVal = 40;
+      } else if (roll > 0.52) {
         kind = 'silver';
-        baseVal = 25;
+        baseVal = 15;
       }
       for (let i = 0; i < count; i++) {
         const cx = x + i * 2.05;

@@ -280,35 +280,36 @@ export function HUD({ hud, onInputChange, onPause, onToggleMute }: HUDProps) {
     <div className="fixed inset-0 z-20 pointer-events-none safe-area-hud flex flex-col justify-between">
       {/* Top row */}
       <div className="flex items-start justify-between gap-2">
-        {/* Top-left: Compact Distance + mini progress bar + Coins */}
+        {/* Top-left: Razor-sharp Distance pill + progress bar + Coins pill */}
         <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1.5">
-            <Flag className="w-4 h-4 sm:w-5 sm:h-5 text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)]" />
-            <span className="text-lg sm:text-xl font-black tracking-tight text-white hud-text-stroke leading-none">
-              {hud.distance} m
-            </span>
-          </div>
-          {/* Mini progress bar toward record */}
-          <div className="w-24 sm:w-32 h-2 rounded-full bg-[#3f362e]/85 border border-[#1f1b18] overflow-hidden shadow-inner">
-            <div
-              className={`h-full rounded-full transition-[width] duration-150 ${
-                hud.newRecord
-                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400'
-                  : 'bg-gradient-to-r from-white/95 to-amber-100'
-              }`}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          {/* Coins counter */}
-          <div className="flex items-center gap-1.5">
-            <div className="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-600 border-[1.5px] border-[#3b2906] flex items-center justify-center shadow-md">
-              <span className="text-[10px] font-black text-[#4d3303]">★</span>
+          <div className="inline-flex flex-col gap-1 px-2.5 py-1.5 rounded-xl bg-black/55 border border-white/20 backdrop-blur-sm shadow-md">
+            <div className="flex items-center gap-1.5">
+              <Flag className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="text-base sm:text-lg font-extrabold tracking-tight text-white tabular-nums leading-none">
+                {hud.distance.toLocaleString('fr-FR')} m
+              </span>
             </div>
-            <span className="text-base sm:text-lg font-black text-[#ffd84d] hud-text-stroke leading-none">
+            <div className="w-24 sm:w-28 h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-[width] duration-150 ${
+                  hud.newRecord
+                    ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400'
+                    : 'bg-white/95'
+                }`}
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+          {/* Coins counter pill */}
+          <div className="inline-flex items-center self-start gap-1.5 px-2 py-1 rounded-lg bg-black/55 border border-amber-300/30 backdrop-blur-sm shadow-md">
+            <div className="w-4 h-4 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-600 border border-[#3b2906] flex items-center justify-center">
+              <span className="text-[9px] font-black text-[#4d3303]">★</span>
+            </div>
+            <span className="text-sm font-extrabold text-[#ffd84d] tabular-nums leading-none">
               +{hud.runCoins.toLocaleString('fr-FR')}
             </span>
             {hud.runParts > 0 && (
-              <span className="ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/90 border border-[#3b2606] text-[10px] font-black text-[#261703] shadow">
+              <span className="ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-400 text-[9.5px] font-black text-[#261703]">
                 <Wrench className="w-2.5 h-2.5" />+{hud.runParts}
               </span>
             )}

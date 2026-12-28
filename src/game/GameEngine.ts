@@ -1,5 +1,5 @@
 import { CarRenderer, type LoadedAssets } from './CarRenderer';
-import { getBiomeSpec } from './catalog';
+import { getBiomeSpec, SCENERY_JOURNEY, ZONE_LENGTH_M } from './catalog';
 import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { PhysicsWorld } from './PhysicsWorld';
 import { soundEngine } from './SoundEngine';
@@ -49,6 +49,7 @@ export class GameEngine {
   private popupSeq = 1;
   private newRecordTriggered = false;
   private summaryDispatched = false;
+  private lastZoneIdx = 0;
 
   private onHudUpdate: (snap: HudSnapshot) => void;
   private onRunEnd: (summary: RunSummaryData) => void;
@@ -121,6 +122,7 @@ export class GameEngine {
     this.popupTimer = 0;
     this.newRecordTriggered = false;
     this.summaryDispatched = false;
+    this.lastZoneIdx = this.getStartZoneIndex();
     this.shakeMag = 0;
     this.input = { gas: false, brake: false };
 
@@ -319,6 +321,29 @@ export class GameEngine {
     }
   }
 
+  private getStartZoneIndex(): number {
+    const idx = SCENERY_JOURNEY.findIndex((z) => z.id === this.biomeId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  private getJourneyBlend(dist: number) {
+    const startIdx = this.getStartZoneIndex();
+    const rawPos = Math.max(0, dist) / ZONE_LENGTH_M;
+    const step = Math.floor(rawPos);
+    const frac = rawPos - step;
+    const idxA = (startIdx + step) % SCENERY_JOURNEY.length;
+    const idxB = (idxA + 1) % SCENERY_JOURNEY.length;
+    // Smooth 55m crossfade near end of each 220m zone
+    const fadeStart = 0.75;
+    const blend = frac > fadeStart ? (frac - fadeStart) / (1 - fadeStart) : 0;
+    return {
+      zoneStep: step,
+      zoneA: SCENERY_JOURNEY[idxA],
+      zoneB: SCENERY_JOURNEY[idxB],
+      blend,
+    };
+  }
+
   private render(car: ReturnType<PhysicsWorld['getInterpolatedState']>, biome: ReturnType<typeof getBiomeSpec>, dt: number): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cssW = this.canvas.clientWidth || window.innerWidth;
@@ -345,8 +370,29 @@ export class GameEngine {
       y: -(wy - this.camY) * ppm + cssH * 0.54 + shakeY,
     });
 
-    // 1. Parallax background
-    this.envRenderer.drawBackground(ctx, this.assets, biome, cssW, cssH, this.camX, this.camY, this.elapsedTime);
+    const journey = this.getJourneyBlend(this.physics.distance);
+    const activeNight = Boolean(journey.blend > 0.5 ? journey.zoneB.isNight : journey.zoneA.isNight);
+    const activeRain = Boolean(journey.blend > 0.5 ? journey.zoneB.hasRain : journey.zoneA.hasRain);
+
+    if (this.mode === 'playing' && journey.zoneStep > 0 && journey.zoneStep !== this.lastZoneIdx) {
+      this.lastZoneIdx = journey.zoneStep;
+      this.setPopup(journey.zoneA.name, 0);
+    }
+
+    // 1. Evolving parallax background with smooth crossfade
+    this.envRenderer.drawBackground(
+      ctx,
+      this.assets,
+      biome,
+      cssW,
+      cssH,
+      this.camX,
+      this.camY,
+      this.elapsedTime,
+      journey.zoneA,
+      journey.zoneB,
+      journey.blend
+    );
 
     // 2. Terrain strata + road + props + record flag
     this.envRenderer.drawTerrainAndProps(
@@ -375,25 +421,25 @@ export class GameEngine {
     // 4. Particles behind car
     this.envRenderer.drawParticles(ctx, ppm, worldToScreen);
 
-    // 5. Audi TT Roadster
+    // 5. Audi TT Roadster (xenon beams auto-enable in Night zone!)
     this.carRenderer.drawCar(ctx, this.assets, car, this.save.loadout, this.save.upgrades, {
       pixelsPerMeter: ppm,
       time: this.elapsedTime,
       brakeActive: this.input.brake,
       gasActive: this.input.gas,
-      isNight: biome.isNight,
+      isNight: activeNight,
       worldToScreen,
     });
 
     // 6. Night rain overlay
-    if (biome.hasRain) {
+    if (activeRain) {
       this.envRenderer.drawRainOverlay(ctx, cssW, cssH, dt);
     }
 
     // 7. Subtle warm atmospheric edge vignette
     const vig = ctx.createRadialGradient(cssW * 0.5, cssH * 0.48, cssW * 0.3, cssW * 0.5, cssH * 0.5, cssW * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, biome.isNight ? 'rgba(5,10,20,0.42)' : 'rgba(40,28,15,0.18)');
+    vig.addColorStop(1, activeNight ? 'rgba(5,10,20,0.42)' : 'rgba(40,28,15,0.18)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, cssW, cssH);
   }

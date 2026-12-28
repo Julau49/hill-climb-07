@@ -599,6 +599,24 @@ async function main() {
     pineFar: '#132420', pineNear: '#0c1816',
     stars: true, pines: true,
   });
+  await generateBiomeBg('forest', {
+    skyTop: '#4e8a7d', skyMid: '#8fc0a9', skyBot: '#d9ebd3',
+    sun: '#f4ffd6', beam: '#ffffff', cloud: '#d4e8dd', cloudHi: '#f4fff8',
+    farPeak: '#4e776a', midPeak: '#355c4f', hillFar: '#28523d', hillNear: '#1a3a29',
+    pineFar: '#204532', pineNear: '#132d1f',
+    pines: true,
+  });
+  await generateBiomeBg('volcano', {
+    skyTop: '#240f12', skyMid: '#6e2318', skyBot: '#d9531e',
+    sun: '#ff9233', beam: '#ff6a1a', cloud: '#59231f', cloudHi: '#a34424',
+    farPeak: '#331c1b', midPeak: '#261414', hillFar: '#471a12', hillNear: '#210f0d',
+  });
+  await generateBiomeBg('glacier', {
+    skyTop: '#16385c', skyMid: '#4f90b8', skyBot: '#c9edff',
+    sun: '#e6f9ff', beam: '#a6f4df', cloud: '#d9f4ff', cloudHi: '#ffffff',
+    farPeak: '#7ab3d4', midPeak: '#5b92b5', hillFar: '#8bc9e3', hillNear: '#62a4c4',
+    snow: true,
+  });
 
   await generatePwaIcons();
   console.log('Done generating procedural PNG assets!');

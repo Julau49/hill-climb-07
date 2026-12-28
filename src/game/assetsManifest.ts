@@ -31,6 +31,9 @@ export const ASSETS_MANIFEST = {
   biomeCanyonBg: { url: './assets/biomes/canyon-bg.png', width: 1600, height: 720 },
   biomeNightGround: { url: './assets/biomes/night-ground.png', width: 512, height: 512 },
   biomeNightBg: { url: './assets/biomes/night-bg.png', width: 1600, height: 720 },
+  biomeForestBg: { url: './assets/biomes/forest-bg.png', width: 1600, height: 720 },
+  biomeVolcanoBg: { url: './assets/biomes/volcano-bg.png', width: 1600, height: 720 },
+  biomeGlacierBg: { url: './assets/biomes/glacier-bg.png', width: 1600, height: 720 },
   pwaIcon: { url: './icon-512.png', width: 512, height: 512 },
 } as const satisfies Record<string, AssetEntry>;
 
