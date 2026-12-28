@@ -179,100 +179,208 @@ function wavePath(w, h, baseY, amp, k1, k2, seed, closeBottom = true) {
   return `M ${pts.join(' L ')}`;
 }
 
-function pineTreeLine(w, baseY, amp, k1, seed, color, step = 14) {
+/**
+ * Multi-tier illustrated pine/fir tree line with sunlit right edges for rich atmospheric depth.
+ */
+function pineTreeLine(w, baseY, amp, k1, seed, color, hiColor, step = 16) {
   const els = [];
   for (let x = 0; x < w; x += step) {
     const a = (x / w) * Math.PI * 2;
     const gy = baseY - Math.sin(a * k1 + seed) * amp * 0.5 - Math.cos(a * (k1 + 2) + seed) * amp * 0.35;
-    const th = 22 + ((hash2(x, Math.round(seed * 10), 42) * 30) | 0);
-    const tw = 9 + ((hash2(x + 7, Math.round(seed * 10), 99) * 6) | 0);
-    els.push(`<polygon points="${x},${gy - th} ${x - tw},${gy + 10} ${x + tw},${gy + 10}" fill="${color}" />`);
+    const th = 28 + ((hash2(x, Math.round(seed * 10), 42) * 34) | 0);
+    const tw = 11 + ((hash2(x + 7, Math.round(seed * 10), 99) * 6) | 0);
+    // 3 layered boughs
+    for (let tier = 0; tier < 3; tier++) {
+      const f = tier / 3;
+      const topY = gy - th * (1 - f * 0.32);
+      const botY = gy - th * (0.45 - f * 0.25) + 12;
+      const bw = tw * (0.58 + f * 0.44);
+      els.push(`<polygon points="${x},${topY.toFixed(1)} ${(x - bw).toFixed(1)},${botY.toFixed(1)} ${(x + bw).toFixed(1)},${botY.toFixed(1)}" fill="${color}" />`);
+      if (hiColor) {
+        els.push(`<polygon points="${x},${topY.toFixed(1)} ${x},${botY.toFixed(1)} ${(x + bw).toFixed(1)},${botY.toFixed(1)}" fill="${hiColor}" opacity="0.28" />`);
+      }
+    }
   }
   return els.join('');
 }
 
+/**
+ * Organic seamless ridgeline silhouette builder (natural multi-harmonic mountain ranges, NOT pointy pyramids!).
+ */
+function ridgePath(w, h, baseY, amp, harmonics, seed, jagged = 0) {
+  const pts = [];
+  const step = 10;
+  for (let x = 0; x <= w; x += step) {
+    const a = (x / w) * Math.PI * 2;
+    let dy = 0;
+    for (const [freq, weight, phase] of harmonics) {
+      dy += Math.sin(a * freq + seed + phase) * amp * weight;
+    }
+    if (jagged > 0) {
+      // Subtle high-frequency natural alpine rock crags (still seamlessly loops!)
+      dy += Math.abs(Math.sin(a * 11 + seed * 1.9)) * jagged * 0.55;
+      dy -= Math.sin(a * 19 + seed * 0.7) * jagged * 0.25;
+    }
+    pts.push([x, baseY - dy]);
+  }
+  const d = `M 0,${h} L ${pts.map(([x, y]) => `${x},${y.toFixed(1)}`).join(' L ')} L ${w},${h} Z`;
+  return { d, pts };
+}
+
+/**
+ * Generates atmospheric, organic, seamless horizontally-looping 1600x720 panoramas
+ * inspired by Alto's Odyssey × Firewatch × Hill Climb Racing 2.
+ */
 async function generateBiomeBg(name, cfg) {
   const w = 1600;
   const h = 720;
 
-  // Soft wispy painterly clouds (seamless wrap with gaussian blur!)
+  // Soft wispy layered clouds
   const clouds = [];
-  for (let i = 0; i < 9; i++) {
-    const cx = (i * 195 + 60) % w;
-    const cy = 82 + (i % 3) * 52;
-    const rx = 95 + (i % 2) * 55;
-    const ry = 18 + (i % 3) * 8;
+  for (let i = 0; i < 6; i++) {
+    const cx = (i * 270 + 80) % w;
+    const cy = 92 + (i % 3) * 44;
+    const rx = 115 + (i % 2) * 58;
+    const ry = 16 + (i % 3) * 6;
     for (const dx of [0, -w, w]) {
-      if (cx + dx + rx > -60 && cx + dx - rx < w + 60) {
-        clouds.push(`<ellipse cx="${cx + dx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${cfg.cloud}" opacity="0.48" />`);
-        clouds.push(`<ellipse cx="${cx + dx + 38}" cy="${cy - 12}" rx="${rx * 0.56}" ry="${ry * 0.9}" fill="${cfg.cloudHi}" opacity="0.58" />`);
-        clouds.push(`<ellipse cx="${cx + dx - 44}" cy="${cy + 4}" rx="${rx * 0.45}" ry="${ry * 0.65}" fill="${cfg.cloud}" opacity="0.42" />`);
+      if (cx + dx + rx > -100 && cx + dx - rx < w + 100) {
+        clouds.push(`<ellipse cx="${cx + dx}" cy="${cy + 6}" rx="${rx * 0.92}" ry="${ry * 0.7}" fill="${cfg.cloud}" opacity="0.34" />`);
+        clouds.push(`<ellipse cx="${cx + dx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${cfg.cloudHi}" opacity="0.46" />`);
+        clouds.push(`<ellipse cx="${cx + dx - 38}" cy="${cy - 8}" rx="${rx * 0.52}" ry="${ry * 0.75}" fill="${cfg.cloudHi}" opacity="0.54" />`);
       }
     }
   }
 
-  // Snow caps or stars or ocean shimmer
-  let extras = '';
+  let skyExtras = '';
   if (cfg.stars) {
-    const s = [];
-    for (let i = 0; i < 75; i++) {
+    skyExtras += Array.from({ length: 110 }, (_, i) => {
       const sx = Math.floor(hash2(i, 1, 777) * w);
-      const sy = Math.floor(hash2(i, 2, 777) * 320);
-      const sr = (i % 5 === 0 ? 2.1 : 1.2).toFixed(1);
-      s.push(`<circle cx="${sx}" cy="${sy}" r="${sr}" fill="#e2eeff" opacity="${(0.45 + hash2(i, 3, 777) * 0.5).toFixed(2)}" />`);
-    }
-    extras += s.join('');
-    extras += `<circle cx="1220" cy="145" r="56" fill="#d8e8ff" opacity="0.92" />`;
-    extras += `<circle cx="1220" cy="145" r="118" fill="url(#sunGlow)" />`;
+      const sy = Math.floor(hash2(i, 2, 777) * 350);
+      const sr = (i % 7 === 0 ? 2.1 : i % 3 === 0 ? 1.4 : 0.9).toFixed(1);
+      return `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="#edf4ff" opacity="${(0.35 + hash2(i, 3, 777) * 0.55).toFixed(2)}" />`;
+    }).join('');
+    skyExtras += `<circle cx="1220" cy="138" r="115" fill="url(#sunGlow)" />`;
+    skyExtras += `<circle cx="1220" cy="138" r="40" fill="#e6f0ff" />`;
+    skyExtras += `<circle cx="1236" cy="128" r="35" fill="${cfg.skyTop}" />`;
+  } else if (cfg.aurora) {
+    skyExtras += `<path d="M -80,175 Q 320,85 720,165 T 1680,155" fill="none" stroke="#2ef5be" stroke-width="58" opacity="0.18" filter="url(#cloudBlur)" />`;
+    skyExtras += `<path d="M -80,210 Q 440,265 920,150 T 1680,210" fill="none" stroke="#5cb8ff" stroke-width="40" opacity="0.20" filter="url(#cloudBlur)" />`;
+    skyExtras += `<circle cx="1280" cy="160" r="240" fill="url(#sunGlow)" />`;
   } else {
-    // Sun & volumetric rays
-    extras += `<circle cx="1280" cy="165" r="320" fill="url(#sunGlow)" />`;
-    extras += `<polygon points="1280,165 720,720 880,720" fill="${cfg.beam}" opacity="0.14" />`;
-    extras += `<polygon points="1280,165 980,720 1120,720" fill="${cfg.beam}" opacity="0.12" />`;
-    extras += `<polygon points="1280,165 420,720 540,720" fill="${cfg.beam}" opacity="0.10" />`;
+    skyExtras += `<circle cx="1280" cy="175" r="340" fill="url(#sunGlow)" />`;
+    skyExtras += `<circle cx="1280" cy="175" r="44" fill="${cfg.sun}" opacity="0.58" />`;
+    skyExtras += `<polygon points="1280,175 620,720 820,720" fill="${cfg.beam}" opacity="0.08" />`;
+    skyExtras += `<polygon points="1280,175 940,720 1120,720" fill="${cfg.beam}" opacity="0.07" />`;
   }
 
-  // Snow triangles for alpine far peaks
-  let snow = '';
-  if (cfg.snow) {
-    const peaks = [];
-    for (let x = 0; x <= w; x += 16) {
+  // Far mountain range (natural broad alpine ridge)
+  const farR = ridgePath(
+    w, h,
+    cfg.ocean ? 428 : 370,
+    cfg.ocean ? 26 : 86,
+    [[2, 0.45, 0.2], [3, 0.34, 1.4], [5, 0.22, 0.8], [7, 0.12, 2.3]],
+    cfg.seed || 1.1,
+    cfg.ocean ? 4 : cfg.canyon ? 2 : 16
+  );
+
+  // Subtle sunlit snow ridge band hugging far peaks (Alpine & Glacier)
+  let snowBand = '';
+  if (cfg.snow && !cfg.ocean) {
+    const capPts = farR.pts.map(([x, y]) => `${x},${(y + 24 + Math.sin((x / w) * Math.PI * 16) * 8).toFixed(1)}`).join(' L ');
+    const topPts = farR.pts.map(([x, y]) => `${x},${y.toFixed(1)}`).join(' L ');
+    snowBand = `<path d="M ${topPts} L ${farR.pts.slice().reverse().map(([x, y]) => `${x},${(y + 38 + Math.sin((x / w) * Math.PI * 14) * 14).toFixed(1)}`).join(' L ')} Z" fill="#fff7ec" opacity="0.72" />`;
+    void capPts;
+  }
+
+  // Broad canyon mesa terraces with sloped talus skirts (authentic desert silhouette!)
+  let canyonMid = '';
+  if (cfg.canyon) {
+    const terracePts = [];
+    for (let x = 0; x <= w; x += 10) {
       const a = (x / w) * Math.PI * 2;
-      const y = 390 - Math.sin(a * 3 + 0.4) * 165 * 0.52 - Math.cos(a * 5 + 0.68) * 165 * 0.34 - Math.abs(Math.sin(a * 5 + 0.24)) * 165 * 0.42;
-      peaks.push({ x, y });
+      // Smoothly clamp top peaks to create natural flat-topped mesas!
+      const raw = Math.sin(a * 2 + 0.5) * 95 + Math.cos(a * 4 + 1.1) * 58 + Math.sin(a * 7 + 0.2) * 20;
+      const clamped = Math.max(-55, Math.min(72, raw));
+      terracePts.push(`${x},${(420 - clamped).toFixed(1)}`);
     }
-    for (let i = 2; i < peaks.length - 2; i++) {
-      if (peaks[i].y < peaks[i - 1].y && peaks[i].y < peaks[i + 1].y && peaks[i].y < 305) {
-        const px = peaks[i].x, py = peaks[i].y;
-        snow += `<polygon points="${px},${py} ${px - 62},${py + 76} ${px - 18},${py + 58} ${px + 12},${py + 78} ${px + 58},${py + 68}" fill="#fff3e0" opacity="0.82" />`;
-        snow += `<polygon points="${px},${py} ${px - 18},${py + 58} ${px - 62},${py + 76}" fill="#b7bec8" opacity="0.32" />`;
-      }
-    }
+    canyonMid = `<path d="M 0,${h} L ${terracePts.join(' L ')} L ${w},${h} Z" fill="${cfg.farPeakHi}" />` +
+      `<rect x="0" y="388" width="${w}" height="10" fill="#d97b4c" opacity="0.22" />` +
+      `<rect x="0" y="424" width="${w}" height="12" fill="#6d2a18" opacity="0.24" />`;
   }
 
-  // Ocean strip for Coast
+  // Natural volcanic smoke plume + glowing crater rim baked onto broad volcano ridge
+  let volcanoGlow = '';
+  if (cfg.lava) {
+    // Broad organic caldera dip around x=1120 and x=420
+    volcanoGlow = `
+      <ellipse cx="420" cy="308" rx="95" ry="26" fill="#ff5a1a" opacity="0.34" filter="url(#cloudBlur)"/>
+      <ellipse cx="1140" cy="296" rx="115" ry="30" fill="#ff6a1a" opacity="0.42" filter="url(#cloudBlur)"/>
+      <path d="M 1105,310 Q 1085,220 1165,155 T 1260,80" fill="none" stroke="#2d191a" stroke-width="58" opacity="0.32" filter="url(#cloudBlur)"/>
+      <path d="M 400,322 Q 360,245 430,190" fill="none" stroke="#2a1617" stroke-width="44" opacity="0.28" filter="url(#cloudBlur)"/>
+    ` + Array.from({ length: 34 }, (_, i) => {
+      const ex = Math.floor(hash2(i, 12, 909) * w);
+      const ey = 120 + Math.floor(hash2(i, 13, 909) * 350);
+      return `<circle cx="${ex}" cy="${ey}" r="${(1.2 + (i % 3) * 0.8).toFixed(1)}" fill="${i % 2 === 0 ? '#ffb347' : '#ff5722'}" opacity="0.65"/>`;
+    }).join('');
+  }
+
+  // Ocean, gentle waves, sailboats & lighthouse on a coastal grassy headland
   let ocean = '';
   if (cfg.ocean) {
-    ocean = `<rect x="0" y="425" width="${w}" height="150" fill="url(#oceanGrad)" />` +
-      Array.from({ length: 40 }, (_, i) => {
+    ocean = `<rect x="0" y="428" width="${w}" height="292" fill="url(#oceanGrad)" />` +
+      Array.from({ length: 52 }, (_, i) => {
         const lx = Math.floor(hash2(i, 9, 31) * w);
-        const ly = 438 + (i % 12) * 10;
-        const lw = 28 + (i % 4) * 20;
-        return `<rect x="${lx}" y="${ly}" width="${lw}" height="2.4" rx="1" fill="#ffffff" opacity="0.28" />`;
-      }).join('');
+        const ly = 440 + (i % 13) * 9;
+        const lw = 24 + (i % 4) * 24;
+        return `<rect x="${lx}" y="${ly}" width="${lw}" height="2.2" rx="1" fill="#e0f7ff" opacity="0.32" />`;
+      }).join('') +
+      `<g transform="translate(460,454)"><polygon points="-14,0 14,0 10,6 -10,6" fill="#fff"/><polygon points="0,-2 0,-26 14,-4" fill="#fefefe"/><polygon points="-2,-2 -2,-18 -11,-4" fill="#e0f2fe"/></g>` +
+      `<g transform="translate(1190,468)"><polygon points="-10,0 10,0 7,5 -7,5" fill="#7c2d12"/><polygon points="0,-2 0,-20 11,-3" fill="#fff7ed"/></g>`;
   }
 
-  // Cozy chalets on Alpine midground
+  // Mid & foreground organic hills
+  const midR = ridgePath(
+    w, h,
+    cfg.ocean ? 545 : 462,
+    cfg.ocean ? 32 : 66,
+    [[3, 0.48, 0.9], [5, 0.28, 2.0], [7, 0.14, 0.5]],
+    (cfg.seed || 1.1) + 2.1,
+    cfg.ocean ? 0 : 6
+  );
+  const foreHill = ridgePath(
+    w, h,
+    555,
+    46,
+    [[4, 0.5, 1.5], [6, 0.3, 0.4]],
+    (cfg.seed || 1.1) + 4.3,
+    0
+  );
+  const nearHill = ridgePath(
+    w, h,
+    628,
+    38,
+    [[3, 0.55, 0.6], [5, 0.32, 1.9]],
+    (cfg.seed || 1.1) + 6.4,
+    0
+  );
+
+  // Lighthouse on grassy headland (Coast)
+  let lighthouse = '';
+  if (cfg.ocean) {
+    lighthouse = `<g transform="translate(860,516)"><polygon points="-9,18 -6,-32 6,-32 9,18" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/><rect x="-7" y="-12" width="14" height="10" fill="#dc2626"/><rect x="-7" y="-36" width="14" height="6" fill="#1e293b"/><polygon points="-9,-36 0,-46 9,-36" fill="#dc2626"/><circle cx="0" cy="-33" r="3.5" fill="#fef08a"/></g>`;
+  }
+
+  // Cozy lit chalets nestled on hillsides
   let chalets = '';
   if (cfg.chalets) {
     for (const cx of [310, 845, 1390]) {
-      const cy = 502 + (cx % 19);
+      const cy = 532 + (cx % 14);
       chalets += `
         <g transform="translate(${cx},${cy})">
-          <rect x="-16" y="-12" width="32" height="16" fill="#6d4c33" stroke="#302116" stroke-width="1.5"/>
-          <polygon points="-22,-11 0,-26 22,-11" fill="#463122" stroke="#23180f" stroke-width="1.5"/>
-          <rect x="-6" y="-6" width="5" height="5" fill="#ffd98a"/>
-          <rect x="3" y="-6" width="5" height="5" fill="#ffd98a"/>
+          <rect x="-15" y="-11" width="30" height="16" fill="${cfg.stars ? '#1c2330' : '#6e4d33'}" stroke="#241910" stroke-width="1.2"/>
+          <polygon points="-20,-10 0,-24 20,-10" fill="${cfg.stars ? '#101622' : '#4a3222'}" stroke="#1e140c" stroke-width="1.2"/>
+          <rect x="-6" y="-6" width="5" height="5" fill="#ffd978"/>
+          <rect x="2" y="-6" width="5" height="5" fill="#ffd978"/>
         </g>`;
     }
   }
@@ -281,40 +389,53 @@ async function generateBiomeBg(name, cfg) {
   <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
     <defs>
       <filter id="cloudBlur" x="-15%" y="-30%" width="130%" height="160%">
-        <feGaussianBlur stdDeviation="11" />
+        <feGaussianBlur stdDeviation="8" />
       </filter>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${cfg.skyTop}"/>
-        <stop offset="52%" stop-color="${cfg.skyMid}"/>
+        <stop offset="55%" stop-color="${cfg.skyMid}"/>
         <stop offset="100%" stop-color="${cfg.skyBot}"/>
+      </linearGradient>
+      <linearGradient id="mistFar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${cfg.skyBot}" stop-opacity="0"/>
+        <stop offset="100%" stop-color="${cfg.skyBot}" stop-opacity="0.46"/>
+      </linearGradient>
+      <linearGradient id="mistMid" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${cfg.skyBot}" stop-opacity="0"/>
+        <stop offset="100%" stop-color="${cfg.skyBot}" stop-opacity="0.26"/>
       </linearGradient>
       <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
         <stop offset="0%" stop-color="${cfg.sun}" stop-opacity="0.9"/>
-        <stop offset="40%" stop-color="${cfg.sun}" stop-opacity="0.32"/>
+        <stop offset="42%" stop-color="${cfg.sun}" stop-opacity="0.28"/>
         <stop offset="100%" stop-color="${cfg.sun}" stop-opacity="0"/>
       </radialGradient>
       <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#3ca4dc"/>
-        <stop offset="100%" stop-color="#195c8c"/>
+        <stop offset="0%" stop-color="#38a6dc"/>
+        <stop offset="100%" stop-color="#175c8e"/>
       </linearGradient>
     </defs>
     <rect width="${w}" height="${h}" fill="url(#sky)"/>
-    ${extras}
+    ${skyExtras}
     <g filter="url(#cloudBlur)">${clouds.join('')}</g>
-    <path d="${wavePath(w, h, 390, 165, 3, 5, 0.4)}" fill="${cfg.farPeak}"/>
-    ${snow}
-    <path d="${wavePath(w, h, 465, 110, 4, 7, 1.8)}" fill="${cfg.midPeak}"/>
+    ${volcanoGlow}
+    <path d="${farR.d}" fill="${cfg.farPeak}"/>
+    ${snowBand}
+    <rect x="0" y="290" width="${w}" height="190" fill="url(#mistFar)" />
+    ${canyonMid}
     ${ocean}
-    ${cfg.pines ? pineTreeLine(w, 520, 60, 3, 2.2, cfg.pineFar, 18) : ''}
-    <path d="${wavePath(w, h, 525, 68, 3, 6, 2.2)}" fill="${cfg.hillFar}"/>
+    <path d="${midR.d}" fill="${cfg.midPeak}"/>
+    ${lighthouse}
+    <rect x="0" y="420" width="${w}" height="150" fill="url(#mistMid)" />
+    ${cfg.pines ? pineTreeLine(w, 540, 48, 3, 2.2, cfg.pineFar, cfg.pineHi, 22) : ''}
+    <path d="${foreHill.d}" fill="${cfg.hillFar}"/>
     ${chalets}
-    ${cfg.pines ? pineTreeLine(w, 590, 52, 4, 4.1, cfg.pineNear, 15) : ''}
-    <path d="${wavePath(w, h, 610, 55, 4, 5, 4.1)}" fill="${cfg.hillNear}"/>
+    ${cfg.pines ? pineTreeLine(w, 606, 40, 4, 4.1, cfg.pineNear, cfg.pineHi, 18) : ''}
+    <path d="${nearHill.d}" fill="${cfg.hillNear}"/>
   </svg>`;
 
   const out = path.join(OUT_ASSETS, 'biomes', `${name}-bg.png`);
   await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toFile(out);
-  console.log(`  [biome-bg] ${name}-bg.png (1600x720 seamless)`);
+  console.log(`  [biome-bg] ${name}-bg.png (1600x720 organic Alto/Firewatch)`);
 }
 
 /**
@@ -573,49 +694,51 @@ async function main() {
   await generateSeamlessGround('canyon', { soil: [176, 86, 44], ochre: [146, 62, 32], slate: [96, 42, 26] }, 303);
   await generateSeamlessGround('night', { soil: [46, 52, 64], ochre: [36, 42, 54], slate: [24, 28, 36] }, 404);
 
-  // Seamless looping parallax panoramas for all 4 biomes
+  // Seamless looping rich illustrated panoramas for all 7 biomes
   await generateBiomeBg('alpine', {
-    skyTop: '#d2a878', skyMid: '#efc88d', skyBot: '#fce2aa',
-    sun: '#fff2be', beam: '#ffe29c', cloud: '#ffe9c4', cloudHi: '#fff7e5',
-    farPeak: '#a49b94', midPeak: '#7b8a7d', hillFar: '#597149', hillNear: '#3e5430',
-    pineFar: '#465d37', pineNear: '#2d4123',
+    skyTop: '#c49664', skyMid: '#ebc284', skyBot: '#fce3ae',
+    sun: '#fff2be', beam: '#ffe29c', cloud: '#e6c39c', cloudHi: '#fff7e5',
+    farPeak: '#887f7c', farPeakHi: '#bfb2a8', midPeak: '#68796b', hillFar: '#4f6942', hillNear: '#334828',
+    pineFar: '#3e5732', pineNear: '#273a1e', pineHi: '#7da157',
     snow: true, pines: true, chalets: true,
   });
   await generateBiomeBg('coast', {
-    skyTop: '#2b82c9', skyMid: '#7bc4f2', skyBot: '#d6f1ff',
-    sun: '#fff8d6', beam: '#ffffff', cloud: '#e6f4ff', cloudHi: '#ffffff',
-    farPeak: '#89acc4', midPeak: '#6596b8', hillFar: '#6b9d50', hillNear: '#477636',
+    skyTop: '#2474bd', skyMid: '#6fc0ef', skyBot: '#d6f1ff',
+    sun: '#fff8d6', beam: '#ffffff', cloud: '#b7daf2', cloudHi: '#ffffff',
+    farPeak: '#6c95b5', farPeakHi: '#9ec4e0', midPeak: '#5789ad', hillFar: '#629648', hillNear: '#3f6c30',
     ocean: true, pines: false,
   });
   await generateBiomeBg('canyon', {
-    skyTop: '#aa4828', skyMid: '#df7b42', skyBot: '#f8be76',
-    sun: '#ffdf92', beam: '#ffc478', cloud: '#f9be8c', cloudHi: '#ffe0b8',
-    farPeak: '#a34c33', midPeak: '#843924', hillFar: '#9c4c28', hillNear: '#6d2e18',
+    skyTop: '#9c3f22', skyMid: '#da7038', skyBot: '#f9bf78',
+    sun: '#ffdf92', beam: '#ffc478', cloud: '#d48d5e', cloudHi: '#ffe0b8',
+    farPeak: '#8c3d28', farPeakHi: '#c4623c', midPeak: '#7a311e', hillFar: '#8e4020', hillNear: '#5c2412',
+    canyon: true,
   });
   await generateBiomeBg('night', {
-    skyTop: '#0a1224', skyMid: '#152442', skyBot: '#243a61',
-    sun: '#c2dcff', beam: '#8fb8f5', cloud: '#203252', cloudHi: '#344c75',
-    farPeak: '#19263e', midPeak: '#142034', hillFar: '#162724', hillNear: '#0f1b1a',
-    pineFar: '#132420', pineNear: '#0c1816',
-    stars: true, pines: true,
+    skyTop: '#091020', skyMid: '#13203d', skyBot: '#21365c',
+    sun: '#b7d4ff', beam: '#8fb8f5', cloud: '#1d2d4a', cloudHi: '#2f456e',
+    farPeak: '#142038', farPeakHi: '#2a3d60', midPeak: '#101a2e', hillFar: '#122220', hillNear: '#0b1514',
+    pineFar: '#11221e', pineNear: '#091412', pineHi: '#3d637d',
+    stars: true, pines: true, chalets: true,
   });
   await generateBiomeBg('forest', {
-    skyTop: '#4e8a7d', skyMid: '#8fc0a9', skyBot: '#d9ebd3',
-    sun: '#f4ffd6', beam: '#ffffff', cloud: '#d4e8dd', cloudHi: '#f4fff8',
-    farPeak: '#4e776a', midPeak: '#355c4f', hillFar: '#28523d', hillNear: '#1a3a29',
-    pineFar: '#204532', pineNear: '#132d1f',
+    skyTop: '#3e7a6d', skyMid: '#82b89f', skyBot: '#d6ebd2',
+    sun: '#f4ffd6', beam: '#ffffff', cloud: '#adc9be', cloudHi: '#f4fff8',
+    farPeak: '#40695d', farPeakHi: '#6b9a8a', midPeak: '#2c5246', hillFar: '#224936', hillNear: '#153122',
+    pineFar: '#1b3e2d', pineNear: '#10271b', pineHi: '#6aa876',
     pines: true,
   });
   await generateBiomeBg('volcano', {
-    skyTop: '#240f12', skyMid: '#6e2318', skyBot: '#d9531e',
-    sun: '#ff9233', beam: '#ff6a1a', cloud: '#59231f', cloudHi: '#a34424',
-    farPeak: '#331c1b', midPeak: '#261414', hillFar: '#471a12', hillNear: '#210f0d',
+    skyTop: '#1f0b0e', skyMid: '#681f15', skyBot: '#db4f1a',
+    sun: '#ff9633', beam: '#ff6a1a', cloud: '#4a1b18', cloudHi: '#b54a24',
+    farPeak: '#291516', farPeakHi: '#5c281c', midPeak: '#211011', hillFar: '#3d150e', hillNear: '#1a0a08',
+    lava: true,
   });
   await generateBiomeBg('glacier', {
-    skyTop: '#16385c', skyMid: '#4f90b8', skyBot: '#c9edff',
-    sun: '#e6f9ff', beam: '#a6f4df', cloud: '#d9f4ff', cloudHi: '#ffffff',
-    farPeak: '#7ab3d4', midPeak: '#5b92b5', hillFar: '#8bc9e3', hillNear: '#62a4c4',
-    snow: true,
+    skyTop: '#123254', skyMid: '#4183ad', skyBot: '#c7ecff',
+    sun: '#e6f9ff', beam: '#a6f4df', cloud: '#9ccbe8', cloudHi: '#ffffff',
+    farPeak: '#5b94b8', farPeakHi: '#b2e1fa', midPeak: '#4a81a6', hillFar: '#7abde0', hillNear: '#4d92b8',
+    snow: true, aurora: true,
   });
 
   await generatePwaIcons();

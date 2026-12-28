@@ -154,12 +154,12 @@ export class EnvironmentRenderer {
 
       const bgImg = assets.images[bgKey];
       if (bgImg && bgImg.naturalWidth > 0) {
-        const drawH = height * 0.9;
+        const drawH = height * 0.92;
         const drawW = drawH * (bgImg.naturalWidth / bgImg.naturalHeight);
-        const scrollX = ((camX * 7.5) % drawW + drawW) % drawW;
-        const offsetY = Math.max(-45, Math.min(35, camY * 1.4));
+        const scrollX = ((camX * 4.5) % drawW + drawW) % drawW;
+        const offsetY = Math.max(-22, Math.min(20, camY * 0.65));
         for (let x = -scrollX - drawW; x < width + drawW; x += drawW) {
-          ctx.drawImage(bgImg, Math.floor(x), Math.floor(offsetY), Math.ceil(drawW) + 1, Math.ceil(drawH));
+          ctx.drawImage(bgImg, x, offsetY, drawW + 1, drawH);
         }
       } else {
         this.drawProceduralParallax(ctx, biome, width, height, camX, camY, time);
@@ -362,13 +362,27 @@ export class EnvironmentRenderer {
 
       const pattern = this.getGroundPattern(ctx, assets, biome);
       if (pattern) {
-        // Lock texture coordinates strictly to world space so ground never slides!
+        // Lock texture coordinates AND scale strictly to world space so ground NEVER slides or swims!
         const origin = worldToScreen(0, 0);
-        ctx.save();
-        ctx.translate(origin.x, origin.y);
-        ctx.fillStyle = pattern;
-        ctx.fill();
-        ctx.restore();
+        const tileWorldMeters = 6.2; // 1 seamless tile = 6.2 real meters in the world
+        const img = assets.images[biome.groundAsset];
+        const imgW = img && img.naturalWidth ? img.naturalWidth : 512;
+        const worldScale = (tileWorldMeters * ppm) / imgW;
+        if (typeof pattern.setTransform === 'function' && typeof DOMMatrix !== 'undefined') {
+          const mat = new DOMMatrix()
+            .translate(origin.x, origin.y)
+            .scale(worldScale, worldScale);
+          pattern.setTransform(mat);
+          ctx.fillStyle = pattern;
+          ctx.fill();
+        } else {
+          ctx.save();
+          ctx.translate(origin.x, origin.y);
+          ctx.scale(worldScale, worldScale);
+          ctx.fillStyle = pattern;
+          ctx.fill();
+          ctx.restore();
+        }
       } else {
         this.fillProceduralStrata(ctx, biome, height);
       }
@@ -415,13 +429,40 @@ export class EnvironmentRenderer {
     ctx.lineWidth = Math.max(9, ribbonThick * 0.72);
     ctx.stroke();
 
-    // 3c. Crisp white dashed center line
-    ctx.setLineDash([Math.max(16, ppm * 0.52), Math.max(14, ppm * 0.44)]);
-    ctx.lineDashOffset = 0;
+    // 3c. World-space locked white center dashes (ZERO jitter, ZERO strobing when advancing!)
     ctx.strokeStyle = biome.roadLine;
     ctx.lineWidth = Math.max(2, ppm * 0.055);
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    const dashLen = 1.65; // meters painted
+    const dashPeriod = 3.6; // meters painted + gap
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      if (p1.x < -10) continue;
+      const sp0 = worldToScreen(p0.x, p0.y);
+      const sp1 = worldToScreen(p1.x, p1.y);
+      if (sp1.x < -40) continue;
+      if (sp0.x > width + 40) break;
+
+      const phase0 = ((p0.x % dashPeriod) + dashPeriod) % dashPeriod;
+      if (phase0 < dashLen) {
+        const segLen = Math.max(0.001, p1.x - p0.x);
+        const endFrac = Math.min(1, (dashLen - phase0) / segLen);
+        const ex = sp0.x + (sp1.x - sp0.x) * endFrac;
+        const ey = sp0.y + (sp1.y - sp0.y) * endFrac;
+        ctx.moveTo(sp0.x, sp0.y + 2);
+        ctx.lineTo(ex, ey + 2);
+      } else if (phase0 + (p1.x - p0.x) > dashPeriod) {
+        const segLen = Math.max(0.001, p1.x - p0.x);
+        const startFrac = (dashPeriod - phase0) / segLen;
+        const sx = sp0.x + (sp1.x - sp0.x) * startFrac;
+        const sy = sp0.y + (sp1.y - sp0.y) * startFrac;
+        ctx.moveTo(sx, sy + 2);
+        ctx.lineTo(sp1.x, sp1.y + 2);
+      }
+    }
     ctx.stroke();
-    ctx.setLineDash([]);
 
     // 3d. Front grassy/earthy lip edge along road bottom
     ctx.beginPath();
@@ -470,8 +511,8 @@ export class EnvironmentRenderer {
         ctx.fill();
       }
 
-      // Occasional hanging root into soil strata
-      if (i % 6 === 0 && biome.id !== 'night') {
+      // World-locked hanging root (never flickers when pruning behind camera!)
+      if (Math.abs(Math.floor(g.x * 1.3)) % 5 === 0 && biome.id !== 'night') {
         ctx.strokeStyle = 'rgba(72, 46, 26, 0.72)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();

@@ -303,15 +303,15 @@ export class GameEngine {
     }
     this.shakeMag = Math.max(0, this.shakeMag - dt * 28);
 
-    // Adaptive smooth camera with wider hill-visibility look-ahead & air zoom-out!
-    const lookAhead = this.mode === 'menu' ? 2.6 : Math.max(3.6, Math.min(9.5, car.vx * 0.34 + 3.6));
+    // Calm, steady cinematic camera (gentle zoom range avoids any motion-sickness pumping!)
+    const lookAhead = this.mode === 'menu' ? 2.6 : Math.max(3.6, Math.min(7.4, car.vx * 0.24 + 3.6));
     const targetCamX = car.x + lookAhead;
-    const targetCamY = car.y + 0.9 + Math.max(-1.8, Math.min(3.2, car.vy * 0.16));
-    const targetZoom = Math.max(0.62, Math.min(0.92, 0.9 - (car.speedKmh / 160) * 0.2 - (car.airborne ? 0.11 : 0)));
+    const targetCamY = car.y + 0.9 + Math.max(-1.0, Math.min(1.8, car.vy * 0.1));
+    const targetZoom = Math.max(0.76, Math.min(0.88, 0.87 - (car.speedKmh / 220) * 0.09 - (car.airborne ? 0.03 : 0)));
 
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 6.5);
-    this.camY += (targetCamY - this.camY) * Math.min(1, dt * 4.8);
-    this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 2.4);
+    this.camY += (targetCamY - this.camY) * Math.min(1, dt * 4.2);
+    this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 1.6);
 
     this.render(car, biome, dt);
 
