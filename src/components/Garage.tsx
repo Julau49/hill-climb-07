@@ -462,7 +462,7 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <img
-                            src={assets.images[w.assetKey]?.src || `/assets/wheels/wheel-${w.id}.png`}
+                            src={assets.images[w.assetKey]?.src || `./assets/wheels/wheel-${w.id}.png`}
                             alt={w.name}
                             className="w-10 h-10 object-contain shrink-0"
                           />

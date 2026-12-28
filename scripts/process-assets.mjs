@@ -267,7 +267,7 @@ async function processOne(spec) {
       .png({ compressionLevel: 9 })
       .toFile(path.join(ROOT, 'public', 'apple-touch-icon.png'));
     console.log(`  [icon] ${spec.src} -> public/icon-512.png, public/apple-touch-icon.png`);
-    return { key: spec.key, url: '/icon-512.png', width: 512, height: 512 };
+    return { key: spec.key, url: './icon-512.png', width: 512, height: 512 };
   }
 
   const outPath = path.join(PUBLIC_ASSETS, spec.out);
@@ -279,7 +279,7 @@ async function processOne(spec) {
       .png({ compressionLevel: 9, palette: false })
       .toFile(outPath);
     console.log(`  [opaque] ${spec.src} -> ${spec.out} (${spec.w}x${spec.h})`);
-    return { key: spec.key, url: `/assets/${spec.out}`, width: spec.w, height: spec.h };
+    return { key: spec.key, url: `./assets/${spec.out}`, width: spec.w, height: spec.h };
   }
 
   // Cutout or Wheel mode
@@ -330,7 +330,7 @@ async function processOne(spec) {
       .toBuffer();
     await fs.promises.writeFile(outPath, cropped);
     console.log(`  [wheel] ${spec.src} -> ${spec.out} (${spec.size}x${spec.size}, crop ${bounds.width}x${bounds.height})`);
-    return { key: spec.key, url: `/assets/${spec.out}`, width: spec.size, height: spec.size };
+    return { key: spec.key, url: `./assets/${spec.out}`, width: spec.size, height: spec.size };
   }
 
   const pad = spec.pad ?? 3;
@@ -351,7 +351,7 @@ async function processOne(spec) {
   console.log(`  [cutout] ${spec.src} -> ${spec.out} (${outBuf.info.width}x${outBuf.info.height})`);
   return {
     key: spec.key,
-    url: `/assets/${spec.out}`,
+    url: `./assets/${spec.out}`,
     width: outBuf.info.width,
     height: outBuf.info.height,
   };
@@ -380,7 +380,7 @@ async function main() {
     if (spec.mode === 'icon') {
       const iconPath = path.join(ROOT, 'public', 'icon-512.png');
       if (fs.existsSync(iconPath)) {
-        manifestEntries[spec.key] = { url: '/icon-512.png', width: 512, height: 512 };
+        manifestEntries[spec.key] = { url: './icon-512.png', width: 512, height: 512 };
         count++;
       }
       continue;
@@ -389,7 +389,7 @@ async function main() {
     if (fs.existsSync(existingOut)) {
       const meta = await sharp(existingOut).metadata();
       manifestEntries[spec.key] = {
-        url: `/assets/${spec.out}`,
+        url: `./assets/${spec.out}`,
         width: meta.width || 0,
         height: meta.height || 0,
       };

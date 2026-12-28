@@ -92,7 +92,7 @@ export function DebugAssets() {
             {entries.length} assets dans <code>assetsManifest.ts</code> — fond damier pour vérifier la transparence
           </p>
         </div>
-        <a href="/" className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold text-xs">
+        <a href="./" className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold text-xs">
           Retour au jeu
         </a>
       </div>

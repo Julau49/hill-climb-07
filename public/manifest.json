@@ -2,19 +2,19 @@
   "name": "Hill Climb 07 — TT Climb 8J",
   "short_name": "TT Climb 8J",
   "description": "Course de côte 2D illustrée en Audi TT Roadster 2007 (8J) avec moteur physique Box2D.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#1b1f26",
   "theme_color": "#1b1f26",
   "icons": [
     {
-      "src": "/apple-touch-icon.png",
+      "src": "./apple-touch-icon.png",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
