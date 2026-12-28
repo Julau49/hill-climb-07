@@ -460,15 +460,25 @@ export class CarRenderer {
       ctx.fill();
       ctx.stroke();
     }
-    // Engine Lv. 3+: enlarged chrome / RS oval exhaust tip accent
+    // Engine Lv. 3+: subtle inner titanium/chrome exhaust glow (no protruding floating ring!)
     if (u.engine >= 3) {
-      const exX = ox + w * 0.036;
-      const exY = oy + h * 0.875;
-      ctx.strokeStyle = u.engine >= 5 ? '#f59e0b' : '#cbd5e1';
-      ctx.lineWidth = u.engine >= 5 ? 2.6 : 1.8;
+      const exX = ox + w * 0.034;
+      const exY = oy + h * 0.862;
+      const exR = w * 0.011;
+      const eg = ctx.createRadialGradient(exX, exY, 0.5, exX, exY, exR);
+      if (u.engine >= 5) {
+        // Subtle heat-blued titanium inner reflection on Lv. 5 TT RS
+        eg.addColorStop(0, 'rgba(255, 190, 120, 0.48)');
+        eg.addColorStop(0.6, 'rgba(96, 165, 250, 0.32)');
+        eg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      } else {
+        eg.addColorStop(0, 'rgba(226, 232, 240, 0.35)');
+        eg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      }
+      ctx.fillStyle = eg;
       ctx.beginPath();
-      ctx.ellipse(exX, exY, w * (u.engine >= 5 ? 0.017 : 0.013), h * 0.042, 0.25, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(exX, exY, exR, 0, Math.PI * 2);
+      ctx.fill();
     }
     // Turbo Lv. 2+: finned brushed-aluminum front-mount intercooler peeking in lower intake
     if (u.turbo >= 2) {
