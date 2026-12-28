@@ -289,7 +289,7 @@ async function processOne(spec) {
 
   removeChromaBackground(rgba, w, h, {
     keyType: spec.keyType || 'magenta',
-    interiorHoles: Boolean(spec.interiorHoles),
+    interiorHoles: spec.mode === 'wheel' || Boolean(spec.interiorHoles),
   });
 
   const bounds = findAlphaBounds(rgba, w, h, 18);

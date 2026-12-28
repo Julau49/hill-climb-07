@@ -1,61 +1,62 @@
 # PROGRESS — HILL CLIMB 07 (TT CLIMB 8J)
 
 ## État global
-- **Phase actuelle** : Étape 1 — Génération & détourage des assets prioritaires (TT + Collectibles + Icône + Biome 1)
-- **Dernier commit** : Checkpoint 0 (init + SPEC + Vite/React/TS/Tailwind/Planck/Sharp + PWA)
+- **Phase actuelle** : Étape 1–2 — Assets PNG en cours (lot par lot) + Vérification moteur complet dans le navigateur
+- **Dernier commit** : Checkpoint 1A (moteur complet Planck.js + rendu hybride + HUD Audi TT + Garage + Audio + 4 sprites détourés validés)
 - **Commande iPhone réseau local** : `npm.cmd run dev -- --host` (ou `npm run dev -- --host`)
 
 ## Checklist des étapes
 
 ### Étape 0 : Sauvegarde, Git & Initialisation
 - [x] Inspection du dossier & lecture de `reference-style.jpg`
-- [x] Création de `SPEC.md`
-- [x] `git init` + `.gitignore` + `PROGRESS.md`
-- [x] Configuration Vite + React + TS + Tailwind + `planck` + `lucide-react` + `sharp`
-- [x] Configuration PWA iOS (`index.html`, `public/manifest.json`, `src/index.css`)
-- [x] Vérification `npm.cmd run build` (0 erreur) & commit Checkpoint 0
+- [x] Création de `SPEC.md`, `git init`, `.gitignore`, `PROGRESS.md`
+- [x] Vite + React + TS + Tailwind + `planck` + `lucide-react` + `sharp`
+- [x] PWA iOS (`index.html`, `public/manifest.json`, `src/index.css`)
+- [x] Checkpoint 0 committé (`22e1a7f`)
 
 ### Étape 1 : Assets Prioritaires (TT + Collectibles + Icône + Biome 1)
-- [ ] Génération `car/tt-body.png`, `car/driver-torso.png`, `car/driver-head.png`
-- [x] Génération `wheels/wheel-rotor.png` & `wheels/wheel-rally.png` (validés visuellement)
-- [ ] Génération `wheels/wheel-stock.png`, `wheel-bbs.png`, `wheel-sport5.png`
-- [ ] Génération des 3 ailerons (`spoiler-lip`, `spoiler-ttrs`, `spoiler-gt3`)
-- [ ] Génération collectibles (`coin-gold`, `coin-silver`, `coin-copper`, `coin-ruby`, `fuel-can`, `loot-crate`)
-- [ ] Génération icône PWA + textures/parallaxe Biome 1 (Col Alpin)
-- [x] Script `scripts/process-assets.mjs` (`sharp`) prêt (support `.png`/`.jpg`/`.webp`, détourage chroma + despill + roue centrée)
-- [ ] Exécution `process-assets.mjs` + génération `src/game/assetsManifest.ts`
-- [ ] Vue `?debug=assets` + vérification visuelle détourage, alignement roues & recoloration
-- [ ] Commit Checkpoint 1
+- [x] `wheels/wheel-stock.png` (256×256, détourage + trous rayons transparents validés)
+- [x] `wheels/wheel-rotor.png` (256×256, détourage + trous rayons transparents validés)
+- [x] `wheels/wheel-rally.png` (256×256, détourage + trous rayons transparents validés)
+- [x] `car/driver-head.png` (179×240, détourage validé)
+- [ ] `car/tt-body.png` (en cours)
+- [ ] `car/driver-torso.png`
+- [ ] `wheels/wheel-bbs.png`, `wheels/wheel-sport5.png`
+- [ ] `spoilers/spoiler-lip.png`, `spoiler-ttrs.png`, `spoiler-gt3.png`
+- [ ] `props/coin-gold.png`, `coin-silver.png`, `coin-copper.png`, `coin-ruby.png`, `fuel-can.png`, `loot-crate.png`
+- [ ] Icône PWA (`public/icon-512.png`, `public/apple-touch-icon.png`)
+- [ ] Biome 1 (`biomes/alpine-bg.png`, `biomes/alpine-ground.png`)
+- [x] Script `scripts/process-assets.mjs` (`sharp`) validé et bug trous intérieurs corrigé
+- [ ] Contrôle visuel final `?debug=assets` avec `tt-body.png` & calage `carAnchors.ts`
 
 ### Étape 2 : Physique Planck.js, Terrain Texturé & Rendu de Course (Col Alpin)
-- [ ] `src/game/types.ts`, `src/game/catalog.ts`, `src/game/carAnchors.ts`
-- [ ] `src/game/PhysicsWorld.ts`
-- [ ] `src/game/TerrainGenerator.ts`
-- [ ] `src/game/CarRenderer.ts`
-- [ ] `src/game/EnvironmentRenderer.ts`
-- [ ] `src/game/GameEngine.ts`
-- [ ] Vérification `tsc` + `build` + conduite dans le navigateur & commit Checkpoint 2
+- [x] `src/game/types.ts`, `catalog.ts`, `storage.ts`, `carAnchors.ts`, `assetLoader.ts`
+- [x] `src/game/PhysicsWorld.ts` (fixed timestep 1/60, WheelJoints, Quattro bias, downforce v², tête pilote physique)
+- [x] `src/game/TerrainGenerator.ts` (Catmull-Rom, collectibles calibrés, milestones, fences, guardrails, herbe/fleurs/racines)
+- [x] `src/game/CarRenderer.ts` (recoloration sélective OffscreenCanvas, ressorts/étriers, aileron actif, écharpe, flammes, phares xénon, fallback TT 8J détaillé)
+- [x] `src/game/EnvironmentRenderer.ts` (parallaxe 5 plans, strates, ruban route 2.5D, particules, pluie nuit)
+- [x] `src/game/GameEngine.ts` (fixed timestep + interpolation + caméra adaptative + shake)
+- [ ] Contrôle visuel conduite dans le navigateur
 
 ### Étape 3 : Gameplay Complet, Garage Interactif, Persistance & Biomes 2–4
-- [ ] Collectibles, essence, caisses, figures/combos, drapeau record, `RunSummary`
-- [ ] `src/game/storage.ts` (`localStorage` complet)
-- [ ] `src/components/Garage.tsx`
-- [ ] Génération & détourage Biomes 2, 3, 4
-- [ ] `src/components/BiomeSelect.tsx`
-- [ ] Vérification `tsc` + `build` + test Garage/persistance/biomes & commit Checkpoint 3
+- [x] Collectibles, essence, caisses pièces détachées, figures/combos, drapeau record, `RunSummary.tsx`
+- [x] `src/components/Garage.tsx` (showroom canvas interactif + 6 upgrades + onglet esthétique)
+- [x] `src/components/BiomeSelect.tsx`
+- [ ] Génération & détourage Biomes 2, 3, 4 (PNG)
+- [ ] Vérification fonctionnelle Garage / persistance `localStorage` / Biomes dans le navigateur
 
 ### Étape 4 : Audio Web Audio API, HUD Audi TT, Polish iOS & Build Final
-- [ ] `src/game/SoundEngine.ts`
-- [ ] `src/components/HUD.tsx`
-- [ ] `src/components/RotateOverlay.tsx`
-- [ ] Test final `tsc --noEmit` + `npm run build` + `npm run preview` (844×390 & 390×844) & commit Checkpoint 4
+- [x] `src/game/SoundEngine.ts` (moteur RPM, turbo/dump-valve, pops & bangs, effets, mute)
+- [x] `src/components/HUD.tsx` (pédales alu multi-touch, compte-tours Audi TT, FUEL/Turbo)
+- [x] `src/components/RotateOverlay.tsx` (mode paysage obligatoire + pause auto)
+- [x] `src/App.tsx` intégré + contrôles clavier PC (`D/→`, `A/←`, `R`, `Espace`)
+- [ ] Test final `npm run preview` (844×390 & 390×844) & commit Checkpoint 4
 
 ## Fichiers & assets déjà validés
-- `reference-style.jpg` (référence artistique inspectée)
-- `SPEC.md`, `.gitignore`, `package.json`, `tsconfig.json`, `vite.config.ts`, `tailwind.config.js`, `postcss.config.js`, `index.html`, `public/manifest.json`, `src/index.css`, `src/main.tsx`, `src/App.tsx`
-- `scripts/process-assets.mjs`
-- `raw-assets/wheels/wheel-rotor.jpg` (copié)
-- `raw-assets/wheels/wheel-rally.jpg` (copié)
+- `public/assets/wheels/wheel-stock.png`, `wheel-rotor.png`, `wheel-rally.png`
+- `public/assets/car/driver-head.png`
+- `src/game/*` (compilé 0 erreur TypeScript + Vite)
+- `src/components/*` (compilé 0 erreur TypeScript + Vite)
 
 ## PROCHAINE ACTION EXACTE
-Générer par lots de 2–3 (pour éviter les 503 de capacité) les assets `tt-body`, `driver-torso`, `driver-head`, puis les 3 jantes restantes, les 3 ailerons, les collectibles, l'icône PWA et le Biome 1 (Col Alpin).
+Récupérer `tt-body` dès qu'il termine, générer progressivement les sprites PNG manquants (1 par tour pour éviter les 503), et lancer la vérification visuelle & conduite dans le navigateur sur `http://localhost:5173`.
