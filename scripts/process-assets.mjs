@@ -292,6 +292,26 @@ async function processOne(spec) {
     interiorHoles: spec.mode === 'wheel' || Boolean(spec.interiorHoles),
   });
 
+  // Neutralize faint magenta reflection inside the raked windshield glass of tt-body
+  if (spec.key === 'ttBody') {
+    for (let y = 0; y < Math.floor(h * 0.42); y++) {
+      for (let x = Math.floor(w * 0.48); x < Math.floor(w * 0.72); x++) {
+        const i = (y * w + x) * 4;
+        if (rgba[i + 3] < 40) continue;
+        const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+        const mag = Math.min(r, b) - g;
+        if (mag > 12) {
+          // Shift tinted glass to cool blue-slate semi-transparent sky tint
+          const avg = Math.round((r + g + b) / 3);
+          rgba[i] = Math.round(avg * 0.85);
+          rgba[i + 1] = Math.round(avg * 0.96);
+          rgba[i + 2] = Math.min(255, Math.round(avg * 1.08));
+          rgba[i + 3] = Math.round(Math.min(rgba[i + 3], 155));
+        }
+      }
+    }
+  }
+
   const bounds = findAlphaBounds(rgba, w, h, 18);
 
   if (spec.mode === 'wheel') {
@@ -352,6 +372,26 @@ async function main() {
         url: info.url,
         width: info.width,
         height: info.height,
+      };
+      count++;
+      continue;
+    }
+    // Include pre-generated procedural PNGs already present in public/assets/
+    if (spec.mode === 'icon') {
+      const iconPath = path.join(ROOT, 'public', 'icon-512.png');
+      if (fs.existsSync(iconPath)) {
+        manifestEntries[spec.key] = { url: '/icon-512.png', width: 512, height: 512 };
+        count++;
+      }
+      continue;
+    }
+    const existingOut = path.join(PUBLIC_ASSETS, spec.out);
+    if (fs.existsSync(existingOut)) {
+      const meta = await sharp(existingOut).metadata();
+      manifestEntries[spec.key] = {
+        url: `/assets/${spec.out}`,
+        width: meta.width || 0,
+        height: meta.height || 0,
       };
       count++;
     }

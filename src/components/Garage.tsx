@@ -79,35 +79,43 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Lit showroom backdrop
+      // Lit showroom backdrop with smooth floor horizon
+      const floorY = h * 0.64;
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#202630');
-      bg.addColorStop(0.62, '#2d3542');
-      bg.addColorStop(0.64, '#1a1e24');
-      bg.addColorStop(1, '#12151a');
+      bg.addColorStop(0, '#181e27');
+      bg.addColorStop(0.62, '#2a3340');
+      bg.addColorStop(0.65, '#191d24');
+      bg.addColorStop(1, '#0e1116');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Overhead studio spotlight cone
-      const spot = ctx.createRadialGradient(w * 0.5, h * 0.08, 12, w * 0.5, h * 0.42, w * 0.48);
-      spot.addColorStop(0, 'rgba(255, 244, 214, 0.34)');
-      spot.addColorStop(0.55, 'rgba(210, 224, 248, 0.08)');
+      // Soft studio ceiling glow behind the car (no hard clipped rectangle!)
+      const spot = ctx.createRadialGradient(w * 0.5, floorY * 0.65, 16, w * 0.5, floorY * 0.72, Math.max(w, h) * 0.55);
+      spot.addColorStop(0, 'rgba(255, 240, 200, 0.24)');
+      spot.addColorStop(0.45, 'rgba(180, 205, 240, 0.08)');
       spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = spot;
       ctx.fillRect(0, 0, w, h);
 
-      // Reflective floor ellipse & shadow
-      const floorY = h * 0.72;
-      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      // Subtle glossy showroom podium ring
+      ctx.strokeStyle = 'rgba(255, 232, 175, 0.14)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, floorY + 26, Math.min(w * 0.42, 220), 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5, floorY + 20, Math.min(w * 0.44, 240), 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ground contact shadow
+      const ppmShow = Math.min(w / 5.0, h / 2.25);
+      ctx.fillStyle = 'rgba(0,0,0,0.58)';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, floorY + 20, ppmShow * 2.15, 13, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const sx = st.revShake > 0.2 ? (Math.random() - 0.5) * st.revShake : 0;
       const sy = st.revShake > 0.2 ? (Math.random() - 0.5) * st.revShake * 0.5 : 0;
 
       ctx.save();
-      ctx.translate(w * 0.5 + sx, floorY - 22 + sy);
+      ctx.translate(w * 0.5 + sx, floorY - ppmShow * 0.42 + sy);
       rendererRef.current.drawCar(
         ctx,
         assets,
@@ -130,7 +138,7 @@ export function Garage({ save, assets, onUpdateSave, onBack, onPlay }: GaragePro
         save.loadout,
         save.upgrades,
         {
-          pixelsPerMeter: Math.min(w / 5.1, h / 2.2),
+          pixelsPerMeter: ppmShow,
           time: now / 1000,
           brakeActive: st.pressing,
           gasActive: st.revShake > 0.5,

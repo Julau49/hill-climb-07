@@ -80,16 +80,16 @@ export class CarRenderer {
 
         // Skip saturated areas (red taillight, amber indicator, blue glass tints)
         if (sat > 0.24) continue;
-        // Skip deep black interiors, tires wells & ink outlines
+        // Skip deep black interiors, tire wells & ink outlines
         if (lum < 0.24) continue;
         // Protect windshield glass & upper cockpit roll hoops zone
-        if (yn < 0.34 && xn > 0.29 && xn < 0.65) continue;
-        // Protect circular aluminum fuel cap on rear quarter panel
-        const dxCap = xn - 0.195;
-        const dyCap = yn - 0.43;
-        if (dxCap * dxCap + dyCap * dyCap < 0.00055) continue;
+        if (yn < 0.34 && xn > 0.28 && xn < 0.72) continue;
+        // Protect circular aluminum fuel cap on rear quarter panel (960x285 exact)
+        const dxCap = xn - 0.202;
+        const dyCap = yn - 0.355;
+        if (dxCap * dxCap + dyCap * dyCap * 0.22 < 0.0005) continue;
         // Protect front headlight crystal housing
-        if (xn > 0.82 && xn < 0.94 && yn > 0.42 && yn < 0.55 && lum > 0.65) continue;
+        if (xn > 0.87 && xn < 0.985 && yn > 0.48 && yn < 0.63) continue;
 
         // Blend metallic shading curve so specular highlights stay crisp and luminous
         const baseLum = lum / 0.72;
@@ -137,8 +137,8 @@ export class CarRenderer {
   ): void {
     const ppm = opts.pixelsPerMeter;
     const bodyImg = assets.images.ttBody;
-    const bodyAspect = bodyImg && bodyImg.naturalWidth ? bodyImg.naturalHeight / bodyImg.naturalWidth : 0.42;
-    const bodyW = 4.35 * ppm;
+    const bodyAspect = bodyImg && bodyImg.naturalWidth ? bodyImg.naturalHeight / bodyImg.naturalWidth : 0.297;
+    const bodyW = 4.70 * ppm;
     const bodyH = bodyW * bodyAspect;
 
     const wheelSpec = getWheelSpec(loadout.wheel);
@@ -149,6 +149,9 @@ export class CarRenderer {
     // Update exhaust flame decay
     if (this.flameTimer > 0) this.flameTimer = Math.max(0, this.flameTimer - 0.016);
 
+    const drawYOffset = -bodyH * 0.62;
+    const drawXOffset = -bodyW * 0.5;
+
     // Helper: chassis screen center
     const carScreen = opts.worldToScreen
       ? opts.worldToScreen(state.x, state.y)
@@ -156,19 +159,19 @@ export class CarRenderer {
 
     const rwScreen = opts.worldToScreen
       ? opts.worldToScreen(state.rearWheel.x, state.rearWheel.y)
-      : { x: (TT_ANCHORS.rearWheel.x - 0.5) * bodyW, y: (TT_ANCHORS.rearWheel.y - 0.52) * bodyH + (opts.bodySquash || 0) * -0.3 };
+      : { x: drawXOffset + TT_ANCHORS.rearWheel.x * bodyW, y: drawYOffset + TT_ANCHORS.rearWheel.y * bodyH + (opts.bodySquash || 0) * -0.18 };
 
     const fwScreen = opts.worldToScreen
       ? opts.worldToScreen(state.frontWheel.x, state.frontWheel.y)
-      : { x: (TT_ANCHORS.frontWheel.x - 0.5) * bodyW, y: (TT_ANCHORS.frontWheel.y - 0.52) * bodyH + (opts.bodySquash || 0) * -0.3 };
+      : { x: drawXOffset + TT_ANCHORS.frontWheel.x * bodyW, y: drawYOffset + TT_ANCHORS.frontWheel.y * bodyH + (opts.bodySquash || 0) * -0.18 };
 
     // Night xenon headlight volumetric cones (drawn BEFORE car for natural beam glow)
     if (opts.isNight) {
       ctx.save();
       ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
       ctx.rotate(-state.angle);
-      const hx = (TT_ANCHORS.headlight.x - 0.5) * bodyW;
-      const hy = (TT_ANCHORS.headlight.y - 0.55) * bodyH;
+      const hx = drawXOffset + TT_ANCHORS.headlight.x * bodyW;
+      const hy = drawYOffset + TT_ANCHORS.headlight.y * bodyH;
       const beamLen = bodyW * 2.75;
       const grad = ctx.createLinearGradient(hx, hy, hx + beamLen, hy + bodyH * 0.25);
       grad.addColorStop(0, 'rgba(215, 240, 255, 0.52)');
@@ -178,18 +181,29 @@ export class CarRenderer {
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(hx, hy - 4);
-      ctx.lineTo(hx + beamLen, hy - bodyH * 0.42);
-      ctx.lineTo(hx + beamLen, hy + bodyH * 1.15);
+      ctx.lineTo(hx + beamLen, hy - bodyH * 0.58);
+      ctx.lineTo(hx + beamLen, hy + bodyH * 1.45);
       ctx.lineTo(hx, hy + 8);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
 
-    // 1. Suspension coil springs + dampers (drawn BEHIND car body/wheels)
+    // 1. Dark inner wheel-well backing + suspension coil springs + dampers (clipped neatly inside wheel arch!)
     ctx.save();
-    const topRear = this.localToScreen(carScreen, -state.angle, (TT_ANCHORS.rearSuspTop.x - 0.5) * bodyW, (TT_ANCHORS.rearSuspTop.y - 0.55) * bodyH + (opts.bodySquash || 0));
-    const topFront = this.localToScreen(carScreen, -state.angle, (TT_ANCHORS.frontSuspTop.x - 0.5) * bodyW, (TT_ANCHORS.frontSuspTop.y - 0.55) * bodyH + (opts.bodySquash || 0));
+    ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
+    ctx.rotate(-state.angle);
+    ctx.fillStyle = '#0e1014';
+    for (const wa of [TT_ANCHORS.rearWheel, TT_ANCHORS.frontWheel]) {
+      ctx.beginPath();
+      ctx.arc(drawXOffset + wa.x * bodyW, drawYOffset + wa.y * bodyH, wheelR * 1.12, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    const topRear = this.localToScreen(carScreen, -state.angle, drawXOffset + TT_ANCHORS.rearSuspTop.x * bodyW, drawYOffset + TT_ANCHORS.rearSuspTop.y * bodyH + (opts.bodySquash || 0));
+    const topFront = this.localToScreen(carScreen, -state.angle, drawXOffset + TT_ANCHORS.frontSuspTop.x * bodyW, drawYOffset + TT_ANCHORS.frontSuspTop.y * bodyH + (opts.bodySquash || 0));
     this.drawSuspensionStrut(ctx, topRear, rwScreen, upgrades.suspension, ppm);
     this.drawSuspensionStrut(ctx, topFront, fwScreen, upgrades.suspension, ppm);
     ctx.restore();
@@ -198,9 +212,6 @@ export class CarRenderer {
     ctx.save();
     ctx.translate(carScreen.x, carScreen.y + (opts.bodySquash || 0));
     ctx.rotate(-state.angle);
-
-    const drawYOffset = -bodyH * 0.55;
-    const drawXOffset = -bodyW * 0.5;
 
     // 2a. Flowing animated scarf behind driver (only if open top)
     if (loadout.roof === 'open') {
@@ -477,11 +488,11 @@ export class CarRenderer {
     ctx.lineTo(bottom.x, bottom.y);
     ctx.stroke();
 
-    // Coil spring zig-zag
-    const coils = 5;
-    const amp = ppm * (0.13 + suspLv * 0.014);
+    // Coil spring zig-zag (tucked inside arch, subtle width)
+    const coils = 4;
+    const amp = ppm * (0.08 + suspLv * 0.008);
     ctx.strokeStyle = springColor;
-    ctx.lineWidth = Math.max(2.2, ppm * (0.055 + suspLv * 0.008));
+    ctx.lineWidth = Math.max(1.8, ppm * (0.036 + suspLv * 0.006));
     ctx.beginPath();
     for (let i = 0; i <= coils * 2; i++) {
       const f = i / (coils * 2);
@@ -533,23 +544,26 @@ export class CarRenderer {
     time: number,
     ppm: number
   ): void {
-    const segLen = Math.max(4, ppm * 0.17);
-    const wind = Math.min(1.8, 0.35 + speedKmh / 65);
+    const segLen = Math.max(3.5, ppm * 0.145);
+    const wind = Math.min(1.6, 0.28 + speedKmh / 70);
+    const baseThick = Math.max(3.5, ppm * 0.085);
     ctx.save();
     this.scarfPoints[0].x = ax;
     this.scarfPoints[0].y = ay;
     for (let i = 1; i < this.scarfPoints.length; i++) {
-      const wave = Math.sin(time * (10 + wind * 8) - i * 0.95) * (2.5 + wind * 3.5);
-      this.scarfPoints[i].x = this.scarfPoints[i - 1].x - segLen * (0.85 + wind * 0.25);
-      this.scarfPoints[i].y = this.scarfPoints[i - 1].y + wave * 0.45 - 0.3;
+      const wave = Math.sin(time * (8 + wind * 8) - i * 0.9) * (1.8 + wind * 2.8);
+      this.scarfPoints[i].x = this.scarfPoints[i - 1].x - segLen * (0.78 + wind * 0.26);
+      this.scarfPoints[i].y = this.scarfPoints[i - 1].y + wave * 0.48 + (speedKmh < 8 ? 2.1 : 0.2);
     }
 
-    // Alternating red & white striped scarf segments
+    // Tapered alternating red & white fluttering ribbon
     for (let i = 0; i < this.scarfPoints.length - 1; i++) {
       const p0 = this.scarfPoints[i];
       const p1 = this.scarfPoints[i + 1];
+      const taper = 1 - i * 0.08;
+      const w = baseThick * taper;
       ctx.strokeStyle = '#1f1b18';
-      ctx.lineWidth = Math.max(5.5, ppm * 0.16) + 2;
+      ctx.lineWidth = w + 1.8;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
@@ -557,7 +571,7 @@ export class CarRenderer {
       ctx.stroke();
 
       ctx.strokeStyle = i % 2 === 0 ? '#dc2626' : '#f8fafc';
-      ctx.lineWidth = Math.max(5.5, ppm * 0.16);
+      ctx.lineWidth = w;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);

@@ -6,10 +6,32 @@ export interface AssetEntry {
 }
 
 export const ASSETS_MANIFEST = {
+  ttBody: { url: '/assets/car/tt-body.png', width: 960, height: 285 },
+  driverTorso: { url: '/assets/car/driver-torso.png', width: 280, height: 248 },
   driverHead: { url: '/assets/car/driver-head.png', width: 179, height: 240 },
   wheelStock: { url: '/assets/wheels/wheel-stock.png', width: 256, height: 256 },
   wheelRotor: { url: '/assets/wheels/wheel-rotor.png', width: 256, height: 256 },
+  wheelBbs: { url: '/assets/wheels/wheel-bbs.png', width: 256, height: 256 },
+  wheelSport5: { url: '/assets/wheels/wheel-sport5.png', width: 256, height: 256 },
   wheelRally: { url: '/assets/wheels/wheel-rally.png', width: 256, height: 256 },
+  spoilerLip: { url: '/assets/spoilers/spoiler-lip.png', width: 220, height: 80 },
+  spoilerTtrs: { url: '/assets/spoilers/spoiler-ttrs.png', width: 260, height: 140 },
+  spoilerGt3: { url: '/assets/spoilers/spoiler-gt3.png', width: 300, height: 190 },
+  coinGold: { url: '/assets/props/coin-gold.png', width: 128, height: 128 },
+  coinSilver: { url: '/assets/props/coin-silver.png', width: 128, height: 128 },
+  coinCopper: { url: '/assets/props/coin-copper.png', width: 128, height: 128 },
+  coinRuby: { url: '/assets/props/coin-ruby.png', width: 128, height: 128 },
+  fuelCan: { url: '/assets/props/fuel-can.png', width: 144, height: 176 },
+  lootCrate: { url: '/assets/props/loot-crate.png', width: 160, height: 160 },
+  biomeAlpineGround: { url: '/assets/biomes/alpine-ground.png', width: 512, height: 512 },
+  biomeAlpineBg: { url: '/assets/biomes/alpine-bg.png', width: 1600, height: 720 },
+  biomeCoastGround: { url: '/assets/biomes/coast-ground.png', width: 512, height: 512 },
+  biomeCoastBg: { url: '/assets/biomes/coast-bg.png', width: 1600, height: 720 },
+  biomeCanyonGround: { url: '/assets/biomes/canyon-ground.png', width: 512, height: 512 },
+  biomeCanyonBg: { url: '/assets/biomes/canyon-bg.png', width: 1600, height: 720 },
+  biomeNightGround: { url: '/assets/biomes/night-ground.png', width: 512, height: 512 },
+  biomeNightBg: { url: '/assets/biomes/night-bg.png', width: 1600, height: 720 },
+  pwaIcon: { url: '/icon-512.png', width: 512, height: 512 },
 } as const satisfies Record<string, AssetEntry>;
 
 export type AssetKey = keyof typeof ASSETS_MANIFEST;

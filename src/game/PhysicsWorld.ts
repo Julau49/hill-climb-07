@@ -56,13 +56,14 @@ export class PhysicsWorld {
   private loadout: CosmeticLoadout;
   private callbacks: PhysicsCallbacks;
 
-  // Dimensions in world meters (1m ≈ realistic TT scale)
-  public readonly wheelBaseRearX = -1.26;
-  public readonly wheelBaseFrontX = 1.24;
+  // Dimensions in world meters (exact match to tt-body.png 960x285 & TT_ANCHORS!)
+  // bodyW = 4.70m -> rear=(0.1823-0.5)*4.70=-1.49m, front=(0.7969-0.5)*4.70=+1.40m, wheelR=0.37m
+  public readonly wheelBaseRearX = -1.49;
+  public readonly wheelBaseFrontX = 1.40;
   public readonly wheelRestY = -0.34;
-  public readonly wheelRadiusBase = 0.43;
-  public readonly bodyHalfW = 2.08;
-  public readonly bodyHalfH = 0.56;
+  public readonly wheelRadiusBase = 0.37;
+  public readonly bodyHalfW = 2.35;
+  public readonly bodyHalfH = 0.70;
 
   // Telemetry & state
   public fuel = 1.0;
